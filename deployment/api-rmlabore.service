@@ -10,7 +10,7 @@ Group=api-rmlabore
 WorkingDirectory=/opt/api-rmlabore
 EnvironmentFile=/etc/api-rmlabore.env
 Environment=LD_LIBRARY_PATH=/opt/oracle/instantclient_19_33
-ExecStart=/opt/api-rmlabore/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8766 --root-path /api-rmlabore
+ExecStart=/opt/api-rmlabore/.venv/bin/uvicorn app.main:app --host 172.19.7.113 --port 8766 --root-path /api-rmlabore
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
