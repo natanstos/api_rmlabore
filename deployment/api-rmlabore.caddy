@@ -1,0 +1,4 @@
+# Inserir dentro do bloco automacao.andradedistribuidor.com.br no Caddyfile.
+handle_path /api-rmlabore/* {
+    reverse_proxy 127.0.0.1:8766
+}

@@ -1,0 +1,85 @@
+import os
+import unittest
+from decimal import Decimal
+from unittest.mock import patch
+
+import oracledb
+from fastapi.testclient import TestClient
+
+from app.main import SQL, app
+
+
+class FakeCursor:
+    description = [(name,) for name in (
+        "CODCOLIGADA", "CODFILIAL", "FILIAL_WINTHOR", "CODSECAO",
+        "CCUSTO", "PROVENTOS", "HORASX", "AJ_CUSTO", "COMISSAO",
+    )]
+
+    def __init__(self):
+        self.statement = None
+        self.parameters = None
+        self.fetch_decimals = None
+
+    def execute(self, statement, parameters, **kwargs):
+        self.statement = statement
+        self.parameters = parameters
+        self.fetch_decimals = kwargs.get("fetch_decimals")
+
+    def fetchall(self):
+        return [(1, 2, 3, "S1", "C1", Decimal("10.25"),
+                 Decimal("8"), Decimal("0"), Decimal("1.50"))]
+
+
+class FakeConnection:
+    def __init__(self):
+        self.cursor_obj = FakeCursor()
+        self.closed = False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.closed = True
+
+    def cursor(self):
+        return self.cursor_obj
+
+
+class ApiTest(unittest.TestCase):
+    def setUp(self):
+        self.environment = patch.dict(os.environ, {"API_KEY": "test-secret"})
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
+        self.client = TestClient(app)
+        self.url = "/api/v1/rateio-folha?codcoligada=1&codfilial=2&anocomp=2026&mes=12"
+
+    def test_query_binds_all_filters_and_preserves_decimal_precision(self):
+        connection = FakeConnection()
+        with patch("app.main.db_connection", return_value=connection):
+            response = self.client.get(self.url, headers={"X-API-Key": "test-secret"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["total"], 1)
+        self.assertEqual(response.json()["data"][0]["PROVENTOS"], "10.25")
+        self.assertIs(connection.cursor_obj.statement, SQL)
+        self.assertEqual(connection.cursor_obj.parameters, {
+            "CODCOLIGADA": 1, "CODFILIAL": 2, "ANOCOMP": 2026, "MES": 12,
+        })
+        self.assertTrue(connection.cursor_obj.fetch_decimals)
+        self.assertTrue(connection.closed)
+
+    def test_rejects_missing_key_and_invalid_month(self):
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+        invalid = self.client.get(self.url.replace("mes=12", "mes=13"),
+                                  headers={"X-API-Key": "test-secret"})
+        self.assertEqual(invalid.status_code, 422)
+
+    def test_database_error_returns_no_internal_details(self):
+        with patch("app.main.db_connection", side_effect=oracledb.DatabaseError("secret")):
+            response = self.client.get(self.url, headers={"X-API-Key": "test-secret"})
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn("secret", response.text)
+
+
+if __name__ == "__main__":
+    unittest.main()
