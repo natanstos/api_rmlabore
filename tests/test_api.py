@@ -74,6 +74,12 @@ class ApiTest(unittest.TestCase):
                                   headers={"X-API-Key": "test-secret"})
         self.assertEqual(invalid.status_code, 422)
 
+    def test_swagger_uses_relative_openapi_url(self):
+        response = self.client.get("/docs")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("url: 'openapi.json'", response.text)
+        self.assertEqual(self.client.get("/openapi.json").status_code, 200)
+
     def test_database_error_returns_no_internal_details(self):
         with patch("app.main.db_connection", side_effect=oracledb.DatabaseError("secret")):
             response = self.client.get(self.url, headers={"X-API-Key": "test-secret"})

@@ -1,0 +1,16 @@
+.git
+.gitignore
+.env
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+logs
+*.log
+.pytest_cache
+.DS_Store
+tests
+deployment
+README.md

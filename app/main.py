@@ -3,13 +3,19 @@
 import hmac
 import logging
 import os
+from contextlib import asynccontextmanager
 from decimal import Decimal
 from typing import Annotated
 
 import oracledb
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi.openapi.docs import get_swagger_ui_html
+
+from app.db import db_connection, required_env
+from app.utils.logger_config import configure_logging
 
 
+configure_logging()
 LOG = logging.getLogger(__name__)
 
 SQL = """
@@ -30,28 +36,21 @@ WHERE CODCOLIGADA = :CODCOLIGADA
   AND MESCOMP = :MES
 """
 
-app = FastAPI(title="API RM Labore", version="1.0.0")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    LOG.info("Starting API RM Labore (environment=%s)", os.getenv("APP_ENV", "unspecified"))
+    yield
+    LOG.info("Stopping API RM Labore")
 
 
-def required_env(name: str) -> str:
-    value = os.getenv(name, "").strip()
-    if not value:
-        raise RuntimeError(f"Missing required environment variable: {name}")
-    return value
+app = FastAPI(title="API RM Labore", version="1.0.0", lifespan=lifespan,
+              docs_url=None)
 
 
-def db_connection() -> oracledb.Connection:
-    """Create a short-lived Oracle connection using Instant Client."""
-    # This RM account still uses a 10G password verifier, which Thin mode
-    # cannot authenticate. Load the client before the first connection.
-    if oracledb.is_thin_mode():
-        oracledb.init_oracle_client()
-    return oracledb.connect(
-        user=required_env("ORACLE_USER"),
-        password=required_env("ORACLE_PASSWORD"),
-        dsn=required_env("ORACLE_DSN"),
-        tcp_connect_timeout=10,
-    )
+@app.get("/docs", include_in_schema=False)
+def docs():
+    # A URL relativa funciona no acesso direto e sob o prefixo do Caddy.
+    return get_swagger_ui_html(openapi_url="openapi.json", title="API RM Labore - Swagger UI")
 
 
 def authorize(x_api_key: Annotated[str | None, Header()] = None) -> None:

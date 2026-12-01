@@ -1,0 +1,20 @@
+services:
+  api-rmlabore:
+    build: .
+    container_name: api-rmlabore
+    restart: unless-stopped
+    ports:
+      - "172.19.7.113:8766:8766"
+    env_file:
+      - .env
+    environment:
+      TZ: America/Maceio
+      LOG_FILE: /app/logs/api-rmlabore.log
+    volumes:
+      - ./logs:/app/logs
+    healthcheck:
+      test: ["CMD", "python3.11", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8766/health', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
