@@ -6,7 +6,7 @@ from unittest.mock import patch
 import oracledb
 from fastapi.testclient import TestClient
 
-from app.main import SQL, app
+from app.main import SQL, SQL_QUINZENA, app
 
 
 class FakeCursor:
@@ -31,8 +31,8 @@ class FakeCursor:
 
 
 class FakeConnection:
-    def __init__(self):
-        self.cursor_obj = FakeCursor()
+    def __init__(self, cursor=None):
+        self.cursor_obj = cursor or FakeCursor()
         self.closed = False
 
     def __enter__(self):
@@ -73,6 +73,35 @@ class ApiTest(unittest.TestCase):
         invalid = self.client.get(self.url.replace("mes=12", "mes=13"),
                                   headers={"X-API-Key": "test-secret"})
         self.assertEqual(invalid.status_code, 422)
+
+    def test_quinzena_uses_its_view_columns_and_binds(self):
+        class QuinzenaCursor(FakeCursor):
+            description = [(name,) for name in (
+                "CODCOLIGADA", "CODFILIAL", "FILIAL_WINTHOR", "CODSECAO",
+                "CCUSTO", "PROVENTOS", "COMISSAO",
+            )]
+
+            def fetchall(self):
+                return [(1, 2, 3, "S1", "C1", Decimal("10.25"), Decimal("1.50"))]
+
+        connection = FakeConnection(QuinzenaCursor())
+        url = self.url.replace("rateio-folha", "rateio-quinzena")
+        with patch("app.main.db_connection", return_value=connection):
+            response = self.client.get(url, headers={"X-API-Key": "test-secret"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["total"], 1)
+        self.assertEqual(list(response.json()["data"][0]), [
+            "CODCOLIGADA", "CODFILIAL", "FILIAL_WINTHOR", "CODSECAO",
+            "CCUSTO", "PROVENTOS", "COMISSAO",
+        ])
+        self.assertEqual(response.json()["data"][0]["COMISSAO"], "1.50")
+        self.assertIs(connection.cursor_obj.statement, SQL_QUINZENA)
+        self.assertEqual(connection.cursor_obj.parameters, {
+            "CODCOLIGADA": 1, "CODFILIAL": 2, "ANOCOMP": 2026, "MES": 12,
+        })
+        self.assertTrue(connection.closed)
+        self.assertEqual(self.client.get(url).status_code, 401)
 
     def test_swagger_uses_relative_openapi_url(self):
         response = self.client.get("/docs")

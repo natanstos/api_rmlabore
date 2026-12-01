@@ -46,7 +46,17 @@ Filtros obrigatórios: `codcoligada`, `codfilial`, `anocomp` e `mes` (1 a 12). A
 
 Uma chave ausente ou incorreta retorna HTTP 401. Falha na consulta Oracle retorna HTTP 503 sem detalhes da conexão ao cliente. A documentação OpenAPI fica em `/openapi.json`; a interface `/docs` funciona no acesso direto e pelo prefixo do proxy.
 
+### `GET /api/v1/rateio-quinzena`
+
+Usa os mesmos filtros e a mesma chave de API. Consulta a view `VDTI_RATEIOQUINZENA` e retorna `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `PROVENTOS` e `COMISSAO`.
+
+```http
+GET http://172.19.7.113:8766/api/v1/rateio-quinzena?codcoligada=1&codfilial=1&anocomp=2026&mes=12
+X-API-Key: SUA_CHAVE
+```
+
 ## Histórico
 
 - 01/12/2026: API inicial instalada com systemd e consulta Oracle validada.
 - 01/12/2026: implantação migrada para Docker Compose conforme o padrão interno de containers Python e Oracle.
+- 01/12/2026: adicionada a consulta de rateio da quinzena.

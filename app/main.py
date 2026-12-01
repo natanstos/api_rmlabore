@@ -36,6 +36,22 @@ WHERE CODCOLIGADA = :CODCOLIGADA
   AND MESCOMP = :MES
 """
 
+SQL_QUINZENA = """
+SELECT
+    CODCOLIGADA,
+    CODFILIAL,
+    FILIAL_WINTHOR,
+    CODSECAO,
+    CCUSTO,
+    PROVENTOS,
+    COMISSAO
+FROM VDTI_RATEIOQUINZENA
+WHERE CODCOLIGADA = :CODCOLIGADA
+  AND CODFILIAL = :CODFILIAL
+  AND ANOCOMP = :ANOCOMP
+  AND MESCOMP = :MES
+"""
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     LOG.info("Starting API RM Labore (environment=%s)", os.getenv("APP_ENV", "unspecified"))
@@ -72,10 +88,26 @@ def rateio_folha(
     anocomp: Annotated[int, Query(ge=1900, le=2100)],
     mes: Annotated[int, Query(ge=1, le=12)],
 ) -> dict[str, object]:
+    return query_rateio(SQL, codcoligada, codfilial, anocomp, mes)
+
+
+@app.get("/api/v1/rateio-quinzena", dependencies=[Depends(authorize)])
+def rateio_quinzena(
+    codcoligada: Annotated[int, Query(ge=1)],
+    codfilial: Annotated[int, Query(ge=1)],
+    anocomp: Annotated[int, Query(ge=1900, le=2100)],
+    mes: Annotated[int, Query(ge=1, le=12)],
+) -> dict[str, object]:
+    return query_rateio(SQL_QUINZENA, codcoligada, codfilial, anocomp, mes)
+
+
+def query_rateio(
+    sql: str, codcoligada: int, codfilial: int, anocomp: int, mes: int
+) -> dict[str, object]:
     try:
         with db_connection() as connection:
             cursor = connection.cursor()
-            cursor.execute(SQL, {
+            cursor.execute(sql, {
                 "CODCOLIGADA": codcoligada,
                 "CODFILIAL": codfilial,
                 "ANOCOMP": anocomp,
