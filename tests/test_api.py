@@ -6,7 +6,7 @@ from unittest.mock import patch
 import oracledb
 from fastapi.testclient import TestClient
 
-from app.main import SQL, SQL_QUINZENA, app
+from app.main import SQL, SQL_FERIAS, SQL_FGTS, SQL_IRRF, SQL_QUINZENA, app
 
 
 class FakeCursor:
@@ -102,6 +102,49 @@ class ApiTest(unittest.TestCase):
         })
         self.assertTrue(connection.closed)
         self.assertEqual(self.client.get(url).status_code, 401)
+
+    def test_fgts_irrf_and_ferias_keep_filters_and_exact_columns(self):
+        class RateioCursor(FakeCursor):
+            def __init__(self, value_column):
+                super().__init__()
+                self.description = [(name,) for name in (
+                    "CODCOLIGADA", "CODFILIAL", "FILIAL_WINTHOR", "CODSECAO",
+                    "CCUSTO", value_column,
+                )]
+
+            def fetchall(self):
+                return [(1, 2, 3, "S1", "C1", Decimal("10.25"))]
+
+        for route, statement, value_column in (
+            ("rateio-fgts", SQL_FGTS, "FGTS"),
+            ("rateio-irrf", SQL_IRRF, "IRRF"),
+            ("rateio-ferias", SQL_FERIAS, "FERIAS"),
+        ):
+            with self.subTest(route=route):
+                connection = FakeConnection(RateioCursor(value_column))
+                url = self.url.replace("rateio-folha", route)
+                with patch("app.main.db_connection", return_value=connection):
+                    response = self.client.get(url, headers={"X-API-Key": "test-secret"})
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()["total"], 1)
+                self.assertEqual(list(response.json()["data"][0]), [
+                    "CODCOLIGADA", "CODFILIAL", "FILIAL_WINTHOR",
+                    "CODSECAO", "CCUSTO", value_column,
+                ])
+                self.assertEqual(response.json()["data"][0][value_column], "10.25")
+                self.assertIs(connection.cursor_obj.statement, statement)
+                self.assertEqual(connection.cursor_obj.parameters, {
+                    "CODCOLIGADA": 1, "CODFILIAL": 2, "ANOCOMP": 2026, "MES": 12,
+                })
+                self.assertTrue(connection.cursor_obj.fetch_decimals)
+                self.assertTrue(connection.closed)
+                self.assertEqual(self.client.get(url).status_code, 401)
+                invalid = self.client.get(
+                    url.replace("mes=12", "mes=13"),
+                    headers={"X-API-Key": "test-secret"},
+                )
+                self.assertEqual(invalid.status_code, 422)
 
     def test_swagger_uses_relative_openapi_url(self):
         response = self.client.get("/docs")

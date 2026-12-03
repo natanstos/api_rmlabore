@@ -52,6 +52,33 @@ WHERE CODCOLIGADA = :CODCOLIGADA
   AND MESCOMP = :MES
 """
 
+SQL_FGTS = """
+SELECT CODCOLIGADA, CODFILIAL, FILIAL_WINTHOR, CODSECAO, CCUSTO, FGTS
+FROM DTI_VW_RATEIO_FGTS
+WHERE CODCOLIGADA = :CODCOLIGADA
+  AND CODFILIAL = :CODFILIAL
+  AND ANOCOMP = :ANOCOMP
+  AND MESCOMP = :MES
+"""
+
+SQL_IRRF = """
+SELECT CODCOLIGADA, CODFILIAL, FILIAL_WINTHOR, CODSECAO, CCUSTO, IRRF
+FROM DTI_VW_RATEIO_IRRF
+WHERE CODCOLIGADA = :CODCOLIGADA
+  AND CODFILIAL = :CODFILIAL
+  AND ANOCOMP = :ANOCOMP
+  AND MESCOMP = :MES
+"""
+
+SQL_FERIAS = """
+SELECT CODCOLIGADA, CODFILIAL, FILIAL_WINTHOR, CODSECAO, CCUSTO, FERIAS
+FROM DTI_VW_RATEIO_FERIAS
+WHERE CODCOLIGADA = :CODCOLIGADA
+  AND CODFILIAL = :CODFILIAL
+  AND ANOCOMP = :ANOCOMP
+  AND MESCOMP = :MES
+"""
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     LOG.info("Starting API RM Labore (environment=%s)", os.getenv("APP_ENV", "unspecified"))
@@ -99,6 +126,36 @@ def rateio_quinzena(
     mes: Annotated[int, Query(ge=1, le=12)],
 ) -> dict[str, object]:
     return query_rateio(SQL_QUINZENA, codcoligada, codfilial, anocomp, mes)
+
+
+@app.get("/api/v1/rateio-fgts", dependencies=[Depends(authorize)])
+def rateio_fgts(
+    codcoligada: Annotated[int, Query(ge=1)],
+    codfilial: Annotated[int, Query(ge=1)],
+    anocomp: Annotated[int, Query(ge=1900, le=2100)],
+    mes: Annotated[int, Query(ge=1, le=12)],
+) -> dict[str, object]:
+    return query_rateio(SQL_FGTS, codcoligada, codfilial, anocomp, mes)
+
+
+@app.get("/api/v1/rateio-irrf", dependencies=[Depends(authorize)])
+def rateio_irrf(
+    codcoligada: Annotated[int, Query(ge=1)],
+    codfilial: Annotated[int, Query(ge=1)],
+    anocomp: Annotated[int, Query(ge=1900, le=2100)],
+    mes: Annotated[int, Query(ge=1, le=12)],
+) -> dict[str, object]:
+    return query_rateio(SQL_IRRF, codcoligada, codfilial, anocomp, mes)
+
+
+@app.get("/api/v1/rateio-ferias", dependencies=[Depends(authorize)])
+def rateio_ferias(
+    codcoligada: Annotated[int, Query(ge=1)],
+    codfilial: Annotated[int, Query(ge=1)],
+    anocomp: Annotated[int, Query(ge=1900, le=2100)],
+    mes: Annotated[int, Query(ge=1, le=12)],
+) -> dict[str, object]:
+    return query_rateio(SQL_FERIAS, codcoligada, codfilial, anocomp, mes)
 
 
 def query_rateio(

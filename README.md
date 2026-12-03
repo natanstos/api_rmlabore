@@ -55,8 +55,26 @@ GET http://172.19.7.113:8766/api/v1/rateio-quinzena?codcoligada=1&codfilial=1&an
 X-API-Key: SUA_CHAVE
 ```
 
+### Rateios de FGTS, IRRF e férias
+
+Os três endpoints exigem `codcoligada`, `codfilial`, `anocomp` e `mes`, além do cabeçalho `X-API-Key`. Todos retornam `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO` e `CCUSTO`, mais o valor indicado abaixo:
+
+| Endpoint | View Oracle | Coluna de valor |
+| --- | --- | --- |
+| `GET /api/v1/rateio-fgts` | `DTI_VW_RATEIO_FGTS` | `FGTS` |
+| `GET /api/v1/rateio-irrf` | `DTI_VW_RATEIO_IRRF` | `IRRF` |
+| `GET /api/v1/rateio-ferias` | `DTI_VW_RATEIO_FERIAS` | `FERIAS` |
+
+Exemplo:
+
+```http
+GET http://172.19.7.113:8766/api/v1/rateio-fgts?codcoligada=1&codfilial=1&anocomp=2026&mes=12
+X-API-Key: SUA_CHAVE
+```
+
 ## Histórico
 
 - 01/12/2026: API inicial instalada com systemd e consulta Oracle validada.
 - 01/12/2026: implantação migrada para Docker Compose conforme o padrão interno de containers Python e Oracle.
 - 01/12/2026: adicionada a consulta de rateio da quinzena.
+- 03/12/2026: adicionados os rateios de FGTS, IRRF e férias.
