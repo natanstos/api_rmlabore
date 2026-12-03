@@ -1,0 +1,100 @@
+# Guia de consumo da API RM Labore
+
+Este arquivo descreve o contrato HTTP para integrar outro projeto à API RM Labore. As consultas são somente de leitura e retornam rateios do RM por coligada, filial e competência.
+
+## Endereço e autenticação
+
+Base interna: `http://172.19.7.113:8766`
+
+Envie `X-API-Key: <sua-chave>` em todas as consultas de rateio. Obtenha a chave com o responsável pela API e guarde-a como segredo no projeto consumidor; não a inclua no código ou no Git. O endpoint `/health` dispensa essa chave.
+
+O acesso direto usa HTTP na rede interna. Há também uma rota no proxy em `https://automacao.andradedistribuidor.com.br/api-rmlabore`, que deve ser usada quando o certificado HTTPS estiver válido. O prefixo `/api-rmlabore` é necessário **somente** na URL do proxy.
+
+Documentação interativa: `http://172.19.7.113:8766/docs`. Esquema OpenAPI: `http://172.19.7.113:8766/openapi.json`.
+
+## Parâmetros comuns
+
+Todos os cinco endpoints de rateio usam o método `GET` e exigem os seguintes parâmetros na query string:
+
+| Parâmetro HTTP | Tipo e faixa | Campo Oracle filtrado | Exemplo |
+| --- | --- | --- | --- |
+| `codcoligada` | inteiro ≥ 1 | `CODCOLIGADA` | `1` |
+| `codfilial` | inteiro ≥ 1 | `CODFILIAL` | `2` |
+| `anocomp` | inteiro de 1900 a 2100 | `ANOCOMP` | `2026` |
+| `mes` | inteiro de 1 a 12 | `MESCOMP` | `12` |
+
+Os quatro parâmetros são obrigatórios. A aplicação envia os valores ao Oracle como bind variables.
+
+## Endpoints e campos de retorno
+
+Cada item de `data` contém **somente** os campos listados para seu endpoint:
+
+| Endpoint | View Oracle | Campos por registro |
+| --- | --- | --- |
+| `/api/v1/rateio-folha` | `VDTI_RATEIOFOLHA` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `PROVENTOS`, `HORASX`, `AJ_CUSTO`, `COMISSAO` |
+| `/api/v1/rateio-quinzena` | `VDTI_RATEIOQUINZENA` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `PROVENTOS`, `COMISSAO` |
+| `/api/v1/rateio-fgts` | `DTI_VW_RATEIO_FGTS` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `FGTS` |
+| `/api/v1/rateio-irrf` | `DTI_VW_RATEIO_IRRF` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `IRRF` |
+| `/api/v1/rateio-ferias` | `DTI_VW_RATEIO_FERIAS` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `FERIAS` |
+
+Em todos eles, a resposta HTTP 200 tem esta estrutura:
+
+```json
+{
+  "total": 1,
+  "data": [
+    {
+      "CODCOLIGADA": "1",
+      "CODFILIAL": "2",
+      "FILIAL_WINTHOR": "10",
+      "CODSECAO": "01.01",
+      "CCUSTO": "100",
+      "FGTS": "25.50"
+    }
+  ]
+}
+```
+
+O exemplo acima representa `/api/v1/rateio-fgts`; os valores são ilustrativos. Quando não há registros, a resposta é `{"total": 0, "data": []}`. Campos Oracle `NUMBER` são serializados como **strings decimais** para preservar a precisão. Outros tipos seguem o valor retornado pelo driver Oracle, e valores nulos são retornados como `null`. O consumidor deve tratar campos numéricos conforme o tipo efetivo no JSON, sem presumir que todo identificador será um número JSON.
+
+## Exemplo de requisição
+
+```http
+GET /api/v1/rateio-fgts?codcoligada=1&codfilial=2&anocomp=2026&mes=12 HTTP/1.1
+Host: 172.19.7.113:8766
+X-API-Key: SUA_CHAVE
+```
+
+Exemplo em Python, usando apenas a biblioteca padrão:
+
+```python
+import json
+import os
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+base_url = os.environ.get("RM_LABORE_API_URL", "http://172.19.7.113:8766").rstrip("/")
+api_key = os.environ["RM_LABORE_API_KEY"]
+params = {"codcoligada": 1, "codfilial": 2, "anocomp": 2026, "mes": 12}
+url = f"{base_url}/api/v1/rateio-fgts?{urlencode(params)}"
+
+request = Request(url, headers={"X-API-Key": api_key})
+with urlopen(request, timeout=30) as response:
+    result = json.load(response)
+
+for registro in result["data"]:
+    print(registro["CODSECAO"], registro["FGTS"])
+```
+
+Para consultar outro rateio, troque apenas o caminho do endpoint e leia os campos correspondentes na tabela acima. Configure `RM_LABORE_API_URL` e `RM_LABORE_API_KEY` como variáveis de ambiente do projeto consumidor. A chave não deve ser registrada em logs.
+
+## Códigos de resposta
+
+| Código | Significado para o consumidor |
+| --- | --- |
+| `200` | Consulta concluída; `data` pode estar vazia. |
+| `401` | Chave ausente ou incorreta; corpo `{"detail": "Invalid API key"}`. |
+| `422` | Parâmetro ausente, fora da faixa ou com tipo inválido; o corpo `detail` descreve os campos. |
+| `503` | Falha no acesso ao RM; corpo `{"detail": "RM database unavailable"}`. |
+
+`GET /health` retorna `{"status": "ok"}` quando o processo HTTP está ativo. Esse endpoint não verifica a conexão com o Oracle.

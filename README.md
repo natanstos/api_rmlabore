@@ -15,6 +15,8 @@ O Caddy existente também encaminha o prefixo `https://automacao.andradedistribu
 
 Documentação interativa: `http://172.19.7.113:8766/docs`. O esquema OpenAPI está em `http://172.19.7.113:8766/openapi.json`. Pelo proxy, use `/api-rmlabore/docs` e `/api-rmlabore/openapi.json`.
 
+Para integrar outro projeto, consulte o [guia de consumo](docs/GUIA_CONSUMO_API_RM_LABORE.md).
+
 ## Configuração
 
 Copie `.env.example` para `.env` no servidor e preencha `API_KEY`, `ORACLE_USER`, `ORACLE_PASSWORD` e `ORACLE_DSN`. O `.env` não é versionado nem incluído na imagem. `ORACLE_DSN` deve usar `HOST:PORT/SERVICE_NAME`.
