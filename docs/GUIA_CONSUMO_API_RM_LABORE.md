@@ -4,11 +4,13 @@ Este arquivo descreve o contrato HTTP para integrar outro projeto à API RM Labo
 
 ## Endereço e autenticação
 
-Base interna: `http://172.19.7.113:8766`
+Base interna direta: `http://172.19.7.113:8766`
+
+Base pelo proxy central Nginx: `http://172.19.7.113:8800/api-rmlabore`
 
 Envie `X-API-Key: <sua-chave>` em todas as consultas de rateio. Obtenha a chave com o responsável pela API e guarde-a como segredo no projeto consumidor; não a inclua no código ou no Git. O endpoint `/health` dispensa essa chave.
 
-O acesso direto usa HTTP na rede interna. Há também uma rota no proxy em `https://automacao.andradedistribuidor.com.br/api-rmlabore`, que deve ser usada quando o certificado HTTPS estiver válido. O prefixo `/api-rmlabore` é necessário **somente** na URL do proxy.
+O acesso direto e o proxy Nginx usam HTTP na rede interna. Há também uma rota no Caddy em `https://automacao.andradedistribuidor.com.br/api-rmlabore`, que deve ser usada quando o certificado HTTPS estiver válido. O prefixo `/api-rmlabore` é necessário **somente** nas URLs dos proxies.
 
 Documentação interativa: `http://172.19.7.113:8766/docs`. Esquema OpenAPI: `http://172.19.7.113:8766/openapi.json`.
 

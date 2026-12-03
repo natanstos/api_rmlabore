@@ -11,7 +11,7 @@ GET http://172.19.7.113:8766/api/v1/rateio-folha?codcoligada=1&codfilial=1&anoco
 X-API-Key: SUA_CHAVE
 ```
 
-O Caddy existente também encaminha o prefixo `https://automacao.andradedistribuidor.com.br/api-rmlabore/` para o mesmo serviço. O certificado desse domínio precisa estar válido para uso normal por HTTPS. O acesso direto pela rede interna usa HTTP; use o proxy HTTPS quando o certificado for renovado.
+O proxy central Nginx encaminha `http://172.19.7.113:8800/api-rmlabore/` para o mesmo serviço. O Caddy também encaminha `https://automacao.andradedistribuidor.com.br/api-rmlabore/`; o certificado desse domínio precisa estar válido para uso normal por HTTPS. O acesso direto e o proxy Nginx usam HTTP na rede interna; use o proxy HTTPS quando o certificado for renovado. As regras estão em [`deployment/api-rmlabore.nginx`](deployment/api-rmlabore.nginx) e [`deployment/api-rmlabore.caddy`](deployment/api-rmlabore.caddy).
 
 Documentação interativa: `http://172.19.7.113:8766/docs`. O esquema OpenAPI está em `http://172.19.7.113:8766/openapi.json`. Pelo proxy, use `/api-rmlabore/docs` e `/api-rmlabore/openapi.json`.
 
