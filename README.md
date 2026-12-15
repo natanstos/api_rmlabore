@@ -1,6 +1,6 @@
 # API RM Labore
 
-API FastAPI somente de leitura para a view Oracle `VDTI_RATEIOFOLHA`. A implantação usa Docker Compose, Oracle Linux 8 e `python-oracledb` em modo Thick com Oracle Instant Client.
+API FastAPI somente de leitura para views de rateio do RM Oracle. A implantação usa Docker Compose, Oracle Linux 8 e `python-oracledb` em modo Thick com Oracle Instant Client.
 
 ## Porta e acesso
 
@@ -82,6 +82,15 @@ GET http://172.19.7.113:8766/api/v1/rateio-ferias?codcoligada=1&codfilial=1&data
 X-API-Key: SUA_CHAVE
 ```
 
+### `GET /api/v1/rateio-inss`
+
+Exige `codcoligada`, `codfilial`, `anocomp` e `mes`, além do cabeçalho `X-API-Key`. Consulta `DTI_VW_RATEIO_INSS` e retorna todas as 16 colunas da view: `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `OBRA`, `ANOCOMP`, `MESCOMP`, `CCUSTO`, `BASEINSS`, `EMPRESA`, `ACIDTRAB`, `SEGURADOS`, `SLFAMILIA`, `SLMATERNIDADE`, `TERCEIROS` e `VALOR_TOTAL`. Aqui, `EMPRESA` é a contribuição patronal do INSS.
+
+```http
+GET http://172.19.7.113:8766/api/v1/rateio-inss?codcoligada=1&codfilial=1&anocomp=2026&mes=12
+X-API-Key: SUA_CHAVE
+```
+
 ## Histórico
 
 - 01/12/2026: API inicial instalada com systemd e consulta Oracle validada.
@@ -89,3 +98,4 @@ X-API-Key: SUA_CHAVE
 - 01/12/2026: adicionada a consulta de rateio da quinzena.
 - 03/12/2026: adicionados os rateios de FGTS, IRRF e férias.
 - 15/12/2026: o rateio de férias passou a filtrar pela sobreposição do período `datainicio`–`datafim`.
+- 15/12/2026: adicionada a consulta de rateio do INSS.

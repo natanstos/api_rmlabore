@@ -7,7 +7,7 @@ from unittest.mock import patch
 import oracledb
 from fastapi.testclient import TestClient
 
-from app.main import SQL, SQL_FERIAS, SQL_FGTS, SQL_IRRF, SQL_QUINZENA, app
+from app.main import SQL, SQL_FERIAS, SQL_FGTS, SQL_INSS, SQL_IRRF, SQL_QUINZENA, app
 
 
 class FakeCursor:
@@ -183,6 +183,46 @@ class ApiTest(unittest.TestCase):
         ).status_code, 422)
         self.assertEqual(self.client.get(
             "/api/v1/rateio-ferias?codcoligada=1&codfilial=2&anocomp=2026&mes=12",
+            headers={"X-API-Key": "test-secret"},
+        ).status_code, 422)
+
+    def test_inss_returns_all_components_with_competence_filters(self):
+        fields = (
+            "CODCOLIGADA", "CODFILIAL", "FILIAL_WINTHOR", "CODSECAO",
+            "OBRA", "ANOCOMP", "MESCOMP", "CCUSTO", "BASEINSS",
+            "EMPRESA", "ACIDTRAB", "SEGURADOS", "SLFAMILIA",
+            "SLMATERNIDADE", "TERCEIROS", "VALOR_TOTAL",
+        )
+
+        class InssCursor(FakeCursor):
+            description = [(name,) for name in fields]
+
+            def fetchall(self):
+                return [(
+                    1, 2, "5", "100", "N", 2026, 12, "Centro",
+                    Decimal("100.00"), Decimal("20.00"), Decimal("2.00"),
+                    Decimal("8.00"), Decimal("1.00"), Decimal("0.00"),
+                    Decimal("5.00"), Decimal("34.00"),
+                )]
+
+        connection = FakeConnection(InssCursor())
+        url = self.url.replace("rateio-folha", "rateio-inss")
+        with patch("app.main.db_connection", return_value=connection):
+            response = self.client.get(url, headers={"X-API-Key": "test-secret"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["total"], 1)
+        self.assertEqual(list(response.json()["data"][0]), list(fields))
+        self.assertEqual(response.json()["data"][0]["VALOR_TOTAL"], "34.00")
+        self.assertIs(connection.cursor_obj.statement, SQL_INSS)
+        self.assertEqual(connection.cursor_obj.parameters, {
+            "CODCOLIGADA": 1, "CODFILIAL": 2, "ANOCOMP": 2026, "MES": 12,
+        })
+        self.assertTrue(connection.cursor_obj.fetch_decimals)
+        self.assertTrue(connection.closed)
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(self.client.get(
+            url.replace("mes=12", "mes=13"),
             headers={"X-API-Key": "test-secret"},
         ).status_code, 422)
 

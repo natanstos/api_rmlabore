@@ -16,7 +16,7 @@ Documentação interativa: `http://172.19.7.113:8766/docs`. Esquema OpenAPI: `ht
 
 ## Parâmetros de entrada
 
-Folha, quinzena, FGTS e IRRF usam o método `GET` e exigem os seguintes parâmetros na query string:
+Folha, quinzena, FGTS, IRRF e INSS usam o método `GET` e exigem os seguintes parâmetros na query string:
 
 | Parâmetro HTTP | Tipo e faixa | Campo Oracle filtrado | Exemplo |
 | --- | --- | --- | --- |
@@ -47,6 +47,7 @@ Cada item de `data` contém **somente** os campos listados para seu endpoint:
 | `/api/v1/rateio-fgts` | `DTI_VW_RATEIO_FGTS` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `FGTS` |
 | `/api/v1/rateio-irrf` | `DTI_VW_RATEIO_IRRF` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `IRRF` |
 | `/api/v1/rateio-ferias` | `DTI_VW_RATEIO_FERIAS` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `FERIAS` |
+| `/api/v1/rateio-inss` | `DTI_VW_RATEIO_INSS` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `OBRA`, `ANOCOMP`, `MESCOMP`, `CCUSTO`, `BASEINSS`, `EMPRESA`, `ACIDTRAB`, `SEGURADOS`, `SLFAMILIA`, `SLMATERNIDADE`, `TERCEIROS`, `VALOR_TOTAL` |
 
 Em todos eles, a resposta HTTP 200 tem esta estrutura:
 
@@ -105,7 +106,7 @@ for registro in result["data"]:
     print(registro["CODSECAO"], registro["FGTS"])
 ```
 
-Para consultar folha, quinzena ou IRRF, troque o caminho e leia os campos correspondentes na tabela acima. Para férias, troque também `anocomp` e `mes` por `datainicio` e `datafim`. Configure `RM_LABORE_API_URL` e `RM_LABORE_API_KEY` como variáveis de ambiente do projeto consumidor. A chave não deve ser registrada em logs.
+Para consultar folha, quinzena, IRRF ou INSS, troque o caminho e leia os campos correspondentes na tabela acima. Para férias, troque também `anocomp` e `mes` por `datainicio` e `datafim`. No INSS, `EMPRESA` representa a contribuição patronal, não o nome da empresa. Configure `RM_LABORE_API_URL` e `RM_LABORE_API_KEY` como variáveis de ambiente do projeto consumidor. A chave não deve ser registrada em logs.
 
 ## Códigos de resposta
 

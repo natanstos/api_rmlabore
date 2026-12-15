@@ -71,6 +71,31 @@ WHERE CODCOLIGADA = :CODCOLIGADA
   AND MESCOMP = :MES
 """
 
+SQL_INSS = """
+SELECT
+    CODCOLIGADA,
+    CODFILIAL,
+    FILIAL_WINTHOR,
+    CODSECAO,
+    OBRA,
+    ANOCOMP,
+    MESCOMP,
+    CCUSTO,
+    BASEINSS,
+    EMPRESA,
+    ACIDTRAB,
+    SEGURADOS,
+    SLFAMILIA,
+    SLMATERNIDADE,
+    TERCEIROS,
+    VALOR_TOTAL
+FROM DTI_VW_RATEIO_INSS
+WHERE CODCOLIGADA = :CODCOLIGADA
+  AND CODFILIAL = :CODFILIAL
+  AND ANOCOMP = :ANOCOMP
+  AND MESCOMP = :MES
+"""
+
 SQL_FERIAS = """
 SELECT CODCOLIGADA, CODFILIAL, FILIAL_WINTHOR, CODSECAO, CCUSTO, FERIAS
 FROM DTI_VW_RATEIO_FERIAS
@@ -169,6 +194,17 @@ def rateio_ferias(
         "DATAINICIO": datetime.combine(datainicio, time.min),
         "DATAFIM_EXCLUSIVE": datetime.combine(exclusive_end, time.min),
     })
+
+
+@app.get("/api/v1/rateio-inss", dependencies=[Depends(authorize)])
+def rateio_inss(
+    codcoligada: Annotated[int, Query(ge=1)],
+    codfilial: Annotated[int, Query(ge=1)],
+    anocomp: Annotated[int, Query(ge=1900, le=2100)],
+    mes: Annotated[int, Query(ge=1, le=12)],
+) -> dict[str, object]:
+    """Return all INSS allocation components for the requested competence."""
+    return query_rateio(SQL_INSS, competence_binds(codcoligada, codfilial, anocomp, mes))
 
 
 def competence_binds(
