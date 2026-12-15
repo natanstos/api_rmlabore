@@ -4,6 +4,7 @@ import hmac
 import logging
 import os
 from contextlib import asynccontextmanager
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import Annotated
 
@@ -75,8 +76,8 @@ SELECT CODCOLIGADA, CODFILIAL, FILIAL_WINTHOR, CODSECAO, CCUSTO, FERIAS
 FROM DTI_VW_RATEIO_FERIAS
 WHERE CODCOLIGADA = :CODCOLIGADA
   AND CODFILIAL = :CODFILIAL
-  AND ANOCOMP = :ANOCOMP
-  AND MESCOMP = :MES
+  AND DATAINICIO < :DATAFIM_EXCLUSIVE
+  AND DATAFIM >= :DATAINICIO
 """
 
 @asynccontextmanager
@@ -115,7 +116,7 @@ def rateio_folha(
     anocomp: Annotated[int, Query(ge=1900, le=2100)],
     mes: Annotated[int, Query(ge=1, le=12)],
 ) -> dict[str, object]:
-    return query_rateio(SQL, codcoligada, codfilial, anocomp, mes)
+    return query_rateio(SQL, competence_binds(codcoligada, codfilial, anocomp, mes))
 
 
 @app.get("/api/v1/rateio-quinzena", dependencies=[Depends(authorize)])
@@ -125,7 +126,7 @@ def rateio_quinzena(
     anocomp: Annotated[int, Query(ge=1900, le=2100)],
     mes: Annotated[int, Query(ge=1, le=12)],
 ) -> dict[str, object]:
-    return query_rateio(SQL_QUINZENA, codcoligada, codfilial, anocomp, mes)
+    return query_rateio(SQL_QUINZENA, competence_binds(codcoligada, codfilial, anocomp, mes))
 
 
 @app.get("/api/v1/rateio-fgts", dependencies=[Depends(authorize)])
@@ -135,7 +136,7 @@ def rateio_fgts(
     anocomp: Annotated[int, Query(ge=1900, le=2100)],
     mes: Annotated[int, Query(ge=1, le=12)],
 ) -> dict[str, object]:
-    return query_rateio(SQL_FGTS, codcoligada, codfilial, anocomp, mes)
+    return query_rateio(SQL_FGTS, competence_binds(codcoligada, codfilial, anocomp, mes))
 
 
 @app.get("/api/v1/rateio-irrf", dependencies=[Depends(authorize)])
@@ -145,31 +146,47 @@ def rateio_irrf(
     anocomp: Annotated[int, Query(ge=1900, le=2100)],
     mes: Annotated[int, Query(ge=1, le=12)],
 ) -> dict[str, object]:
-    return query_rateio(SQL_IRRF, codcoligada, codfilial, anocomp, mes)
+    return query_rateio(SQL_IRRF, competence_binds(codcoligada, codfilial, anocomp, mes))
 
 
 @app.get("/api/v1/rateio-ferias", dependencies=[Depends(authorize)])
 def rateio_ferias(
     codcoligada: Annotated[int, Query(ge=1)],
     codfilial: Annotated[int, Query(ge=1)],
-    anocomp: Annotated[int, Query(ge=1900, le=2100)],
-    mes: Annotated[int, Query(ge=1, le=12)],
+    datainicio: date,
+    datafim: date,
 ) -> dict[str, object]:
-    return query_rateio(SQL_FERIAS, codcoligada, codfilial, anocomp, mes)
+    """Return vacations whose periods overlap the inclusive requested dates."""
+    if datafim < datainicio:
+        raise HTTPException(status_code=422, detail="datafim must be on or after datainicio")
+    try:
+        exclusive_end = datafim + timedelta(days=1)
+    except OverflowError:
+        raise HTTPException(status_code=422, detail="datafim exceeds the supported range") from None
+    return query_rateio(SQL_FERIAS, {
+        "CODCOLIGADA": codcoligada,
+        "CODFILIAL": codfilial,
+        "DATAINICIO": datetime.combine(datainicio, time.min),
+        "DATAFIM_EXCLUSIVE": datetime.combine(exclusive_end, time.min),
+    })
 
 
-def query_rateio(
-    sql: str, codcoligada: int, codfilial: int, anocomp: int, mes: int
-) -> dict[str, object]:
+def competence_binds(
+    codcoligada: int, codfilial: int, anocomp: int, mes: int
+) -> dict[str, int]:
+    return {
+        "CODCOLIGADA": codcoligada,
+        "CODFILIAL": codfilial,
+        "ANOCOMP": anocomp,
+        "MES": mes,
+    }
+
+
+def query_rateio(sql: str, binds: dict[str, int | datetime]) -> dict[str, object]:
     try:
         with db_connection() as connection:
             cursor = connection.cursor()
-            cursor.execute(sql, {
-                "CODCOLIGADA": codcoligada,
-                "CODFILIAL": codfilial,
-                "ANOCOMP": anocomp,
-                "MES": mes,
-            }, fetch_decimals=True)
+            cursor.execute(sql, binds, fetch_decimals=True)
             columns = [column[0] for column in cursor.description]
             rows = [
                 {key: str(value) if isinstance(value, Decimal) else value

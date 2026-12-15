@@ -57,20 +57,28 @@ GET http://172.19.7.113:8766/api/v1/rateio-quinzena?codcoligada=1&codfilial=1&an
 X-API-Key: SUA_CHAVE
 ```
 
-### Rateios de FGTS, IRRF e férias
+### Rateios de FGTS e IRRF
 
-Os três endpoints exigem `codcoligada`, `codfilial`, `anocomp` e `mes`, além do cabeçalho `X-API-Key`. Todos retornam `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO` e `CCUSTO`, mais o valor indicado abaixo:
+Os dois endpoints exigem `codcoligada`, `codfilial`, `anocomp` e `mes`, além do cabeçalho `X-API-Key`. Ambos retornam `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO` e `CCUSTO`, mais o valor indicado abaixo:
 
 | Endpoint | View Oracle | Coluna de valor |
 | --- | --- | --- |
 | `GET /api/v1/rateio-fgts` | `DTI_VW_RATEIO_FGTS` | `FGTS` |
 | `GET /api/v1/rateio-irrf` | `DTI_VW_RATEIO_IRRF` | `IRRF` |
-| `GET /api/v1/rateio-ferias` | `DTI_VW_RATEIO_FERIAS` | `FERIAS` |
 
 Exemplo:
 
 ```http
 GET http://172.19.7.113:8766/api/v1/rateio-fgts?codcoligada=1&codfilial=1&anocomp=2026&mes=12
+X-API-Key: SUA_CHAVE
+```
+
+### `GET /api/v1/rateio-ferias`
+
+Exige `codcoligada`, `codfilial`, `datainicio` e `datafim` (datas no formato `AAAA-MM-DD`). Retorna as linhas da view `DTI_VW_RATEIO_FERIAS` cujos períodos de férias se sobrepõem, inclusive nas datas limite, ao intervalo solicitado. `datafim` deve ser igual ou posterior a `datainicio`. A resposta mantém `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO` e `FERIAS`; períodos distintos podem gerar mais de uma linha para o mesmo centro de custo.
+
+```http
+GET http://172.19.7.113:8766/api/v1/rateio-ferias?codcoligada=1&codfilial=1&datainicio=2026-12-01&datafim=2026-12-31
 X-API-Key: SUA_CHAVE
 ```
 
@@ -80,3 +88,4 @@ X-API-Key: SUA_CHAVE
 - 01/12/2026: implantação migrada para Docker Compose conforme o padrão interno de containers Python e Oracle.
 - 01/12/2026: adicionada a consulta de rateio da quinzena.
 - 03/12/2026: adicionados os rateios de FGTS, IRRF e férias.
+- 15/12/2026: o rateio de férias passou a filtrar pela sobreposição do período `datainicio`–`datafim`.

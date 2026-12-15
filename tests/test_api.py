@@ -1,5 +1,6 @@
 import os
 import unittest
+from datetime import datetime
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -103,7 +104,7 @@ class ApiTest(unittest.TestCase):
         self.assertTrue(connection.closed)
         self.assertEqual(self.client.get(url).status_code, 401)
 
-    def test_fgts_irrf_and_ferias_keep_filters_and_exact_columns(self):
+    def test_fgts_and_irrf_keep_competence_filters_and_exact_columns(self):
         class RateioCursor(FakeCursor):
             def __init__(self, value_column):
                 super().__init__()
@@ -118,7 +119,6 @@ class ApiTest(unittest.TestCase):
         for route, statement, value_column in (
             ("rateio-fgts", SQL_FGTS, "FGTS"),
             ("rateio-irrf", SQL_IRRF, "IRRF"),
-            ("rateio-ferias", SQL_FERIAS, "FERIAS"),
         ):
             with self.subTest(route=route):
                 connection = FakeConnection(RateioCursor(value_column))
@@ -145,6 +145,46 @@ class ApiTest(unittest.TestCase):
                     headers={"X-API-Key": "test-secret"},
                 )
                 self.assertEqual(invalid.status_code, 422)
+
+    def test_ferias_filters_inclusive_overlapping_period(self):
+        class FeriasCursor(FakeCursor):
+            description = [(name,) for name in (
+                "CODCOLIGADA", "CODFILIAL", "FILIAL_WINTHOR", "CODSECAO",
+                "CCUSTO", "FERIAS",
+            )]
+
+            def fetchall(self):
+                return [(1, 2, 3, "S1", "C1", Decimal("10.25"))]
+
+        connection = FakeConnection(FeriasCursor())
+        url = (
+            "/api/v1/rateio-ferias?codcoligada=1&codfilial=2"
+            "&datainicio=2026-12-01&datafim=2026-12-31"
+        )
+        with patch("app.main.db_connection", return_value=connection):
+            response = self.client.get(url, headers={"X-API-Key": "test-secret"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["data"][0]["FERIAS"], "10.25")
+        self.assertIs(connection.cursor_obj.statement, SQL_FERIAS)
+        self.assertEqual(connection.cursor_obj.parameters, {
+            "CODCOLIGADA": 1,
+            "CODFILIAL": 2,
+            "DATAINICIO": datetime(2026, 12, 1),
+            "DATAFIM_EXCLUSIVE": datetime(2027, 1, 1),
+        })
+        self.assertIn("DATAINICIO < :DATAFIM_EXCLUSIVE", SQL_FERIAS)
+        self.assertIn("DATAFIM >= :DATAINICIO", SQL_FERIAS)
+        self.assertTrue(connection.closed)
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(self.client.get(
+            url.replace("datafim=2026-12-31", "datafim=2026-11-30"),
+            headers={"X-API-Key": "test-secret"},
+        ).status_code, 422)
+        self.assertEqual(self.client.get(
+            "/api/v1/rateio-ferias?codcoligada=1&codfilial=2&anocomp=2026&mes=12",
+            headers={"X-API-Key": "test-secret"},
+        ).status_code, 422)
 
     def test_swagger_uses_relative_openapi_url(self):
         response = self.client.get("/docs")

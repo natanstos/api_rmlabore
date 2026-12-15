@@ -1,6 +1,6 @@
 # Guia de consumo da API RM Labore
 
-Este arquivo descreve o contrato HTTP para integrar outro projeto à API RM Labore. As consultas são somente de leitura e retornam rateios do RM por coligada, filial e competência.
+Este arquivo descreve o contrato HTTP para integrar outro projeto à API RM Labore. As consultas são somente de leitura e retornam rateios do RM por coligada e filial, filtrados por competência ou período de férias.
 
 ## Endereço e autenticação
 
@@ -14,9 +14,9 @@ O acesso direto e o proxy Nginx usam HTTP na rede interna. Há também uma rota 
 
 Documentação interativa: `http://172.19.7.113:8766/docs`. Esquema OpenAPI: `http://172.19.7.113:8766/openapi.json`.
 
-## Parâmetros comuns
+## Parâmetros de entrada
 
-Todos os cinco endpoints de rateio usam o método `GET` e exigem os seguintes parâmetros na query string:
+Folha, quinzena, FGTS e IRRF usam o método `GET` e exigem os seguintes parâmetros na query string:
 
 | Parâmetro HTTP | Tipo e faixa | Campo Oracle filtrado | Exemplo |
 | --- | --- | --- | --- |
@@ -25,7 +25,16 @@ Todos os cinco endpoints de rateio usam o método `GET` e exigem os seguintes pa
 | `anocomp` | inteiro de 1900 a 2100 | `ANOCOMP` | `2026` |
 | `mes` | inteiro de 1 a 12 | `MESCOMP` | `12` |
 
-Os quatro parâmetros são obrigatórios. A aplicação envia os valores ao Oracle como bind variables.
+O endpoint de férias usa `GET` com parâmetros diferentes:
+
+| Parâmetro HTTP | Tipo e regra | Campo Oracle filtrado | Exemplo |
+| --- | --- | --- | --- |
+| `codcoligada` | inteiro ≥ 1 | `CODCOLIGADA` | `1` |
+| `codfilial` | inteiro ≥ 1 | `CODFILIAL` | `2` |
+| `datainicio` | data `AAAA-MM-DD` | início do intervalo solicitado | `2026-12-01` |
+| `datafim` | data `AAAA-MM-DD`, igual ou posterior a `datainicio` | fim inclusivo do intervalo solicitado | `2026-12-31` |
+
+Férias são incluídas quando o período `DATAINICIO`–`DATAFIM` da view se sobrepõe ao intervalo solicitado, incluindo as datas limite. Assim, férias que começaram antes de `datainicio` ou terminam depois de `datafim` também podem aparecer. Os quatro parâmetros de cada endpoint são obrigatórios e são vinculados à consulta Oracle.
 
 ## Endpoints e campos de retorno
 
@@ -67,6 +76,14 @@ Host: 172.19.7.113:8766
 X-API-Key: SUA_CHAVE
 ```
 
+Para férias:
+
+```http
+GET /api/v1/rateio-ferias?codcoligada=1&codfilial=2&datainicio=2026-12-01&datafim=2026-12-31 HTTP/1.1
+Host: 172.19.7.113:8766
+X-API-Key: SUA_CHAVE
+```
+
 Exemplo em Python, usando apenas a biblioteca padrão:
 
 ```python
@@ -88,7 +105,7 @@ for registro in result["data"]:
     print(registro["CODSECAO"], registro["FGTS"])
 ```
 
-Para consultar outro rateio, troque apenas o caminho do endpoint e leia os campos correspondentes na tabela acima. Configure `RM_LABORE_API_URL` e `RM_LABORE_API_KEY` como variáveis de ambiente do projeto consumidor. A chave não deve ser registrada em logs.
+Para consultar folha, quinzena ou IRRF, troque o caminho e leia os campos correspondentes na tabela acima. Para férias, troque também `anocomp` e `mes` por `datainicio` e `datafim`. Configure `RM_LABORE_API_URL` e `RM_LABORE_API_KEY` como variáveis de ambiente do projeto consumidor. A chave não deve ser registrada em logs.
 
 ## Códigos de resposta
 
@@ -96,7 +113,7 @@ Para consultar outro rateio, troque apenas o caminho do endpoint e leia os campo
 | --- | --- |
 | `200` | Consulta concluída; `data` pode estar vazia. |
 | `401` | Chave ausente ou incorreta; corpo `{"detail": "Invalid API key"}`. |
-| `422` | Parâmetro ausente, fora da faixa ou com tipo inválido; o corpo `detail` descreve os campos. |
+| `422` | Parâmetro ausente, fora da faixa, com tipo inválido ou intervalo de férias invertido; o corpo `detail` descreve o erro. |
 | `503` | Falha no acesso ao RM; corpo `{"detail": "RM database unavailable"}`. |
 
 `GET /health` retorna `{"status": "ok"}` quando o processo HTTP está ativo. Esse endpoint não verifica a conexão com o Oracle.
