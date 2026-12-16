@@ -26,12 +26,12 @@ def init_oracle_client() -> None:
         oracledb.init_oracle_client()
 
 
-def db_connection() -> oracledb.Connection:
+def db_connection(prefix: str = "ORACLE") -> oracledb.Connection:
     init_oracle_client()
     connection = oracledb.connect(
-        user=required_env("ORACLE_USER"),
-        password=required_env("ORACLE_PASSWORD"),
-        dsn=required_env("ORACLE_DSN"),
+        user=required_env(f"{prefix}_USER"),
+        password=required_env(f"{prefix}_PASSWORD"),
+        dsn=required_env(f"{prefix}_DSN"),
         tcp_connect_timeout=10,
     )
     LOG.info("Oracle connection established")

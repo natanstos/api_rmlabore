@@ -34,7 +34,7 @@ O endpoint de férias usa `GET` com parâmetros diferentes:
 | `datainicio` | data `AAAA-MM-DD` | início do intervalo solicitado | `2026-12-01` |
 | `datafim` | data `AAAA-MM-DD`, igual ou posterior a `datainicio` | fim inclusivo do intervalo solicitado | `2026-12-31` |
 
-Férias são incluídas quando o período `DATAINICIO`–`DATAFIM` da view se sobrepõe ao intervalo solicitado, incluindo as datas limite. Assim, férias que começaram antes de `datainicio` ou terminam depois de `datafim` também podem aparecer. Os quatro parâmetros de cada endpoint são obrigatórios e são vinculados à consulta Oracle.
+Férias são incluídas quando o período `DATAINICIO`–`DATAFIM` da view se sobrepõe ao intervalo solicitado, incluindo as datas limite. Assim, férias que começaram antes de `datainicio` ou terminam depois de `datafim` também podem aparecer. Somente registros com `SEMBANCO = 0` entram no resultado, que soma `FERIAS` por combinação de coligada, filial, filial WinThor, seção e centro de custo. Os quatro parâmetros de cada endpoint são obrigatórios e são vinculados à consulta Oracle.
 
 ## Endpoints e campos de retorno
 
@@ -46,7 +46,7 @@ Cada item de `data` contém **somente** os campos listados para seu endpoint:
 | `/api/v1/rateio-quinzena` | `VDTI_RATEIOQUINZENA` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `PROVENTOS`, `COMISSAO` |
 | `/api/v1/rateio-fgts` | `DTI_VW_RATEIO_FGTS` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `FGTS` |
 | `/api/v1/rateio-irrf` | `DTI_VW_RATEIO_IRRF` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `IRRF` |
-| `/api/v1/rateio-ferias` | `DTI_VW_RATEIO_FERIAS` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `FERIAS` |
+| `/api/v1/rateio-ferias` | `DTI_VW_RATEIO_FERIAS` (`SEMBANCO = 0`, agrupado por filial, seção e centro de custo) | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `FERIAS` (soma) |
 | `/api/v1/rateio-inss` | `DTI_VW_RATEIO_INSS` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `OBRA`, `ANOCOMP`, `MESCOMP`, `CCUSTO`, `BASEINSS`, `EMPRESA`, `ACIDTRAB`, `SEGURADOS`, `SLFAMILIA`, `SLMATERNIDADE`, `TERCEIROS`, `VALOR_TOTAL` |
 
 Em todos eles, a resposta HTTP 200 tem esta estrutura:
@@ -118,3 +118,13 @@ Para consultar folha, quinzena, IRRF ou INSS, troque o caminho e leia os campos 
 | `503` | Falha no acesso ao RM; corpo `{"detail": "RM database unavailable"}`. |
 
 `GET /health` retorna `{"status": "ok"}` quando o processo HTTP está ativo. Esse endpoint não verifica a conexão com o Oracle.
+
+## Acessos ao refeitório
+
+`GET /api/v1/acessos-refeitorio` consulta a view `SURICATO.DTI_VW_ACESSOS_REFEITORIO` com a mesma autenticação `X-API-Key` dos rateios. Informe `codcoligada`, `codfilial`, `datainicio` e `datafim`. O período inclui as duas datas e considera a data da marcação (`DATAACES`).
+
+```http
+GET /api/v1/acessos-refeitorio?codcoligada=1&codfilial=2&datainicio=2026-12-01&datafim=2026-12-01
+```
+
+A resposta contém `total` e `data`. Cada registro traz `CODCOLIGADA`, `CODIFILI`, `ESTADOFILIAL`, `RAZASOCI`, `CENTROCUSTO`, `NOMECENTCUST`, `CHAPA`, `NOMEPESS`, `DATAACES`, `EQUIPAMENTO`, `REFEICAO` e `HORA_ACESSO`.
