@@ -96,15 +96,26 @@ WHERE CODCOLIGADA = :CODCOLIGADA
   AND MESCOMP = :MES
 """
 
-SQL_ACESSOS_REFEITORIO = """
-SELECT CODCOLIGADA, CODIFILI, ESTADOFILIAL, RAZASOCI, CENTROCUSTO,
-       NOMECENTCUST, CHAPA, NOMEPESS, DATAACES, EQUIPAMENTO, REFEICAO, HORA_ACESSO
+FILTROS_ACESSOS_REFEITORIO = """
 FROM DTI_VW_ACESSOS_REFEITORIO
 WHERE CODCOLIGADA = :CODCOLIGADA
   AND CODIFILI = :CODFILIAL
   AND DATAACES >= :DATAINICIO
   AND DATAACES < :DATAFIM_EXCLUSIVE
+"""
+
+SQL_ACESSOS_REFEITORIO = f"""
+SELECT CODCOLIGADA, CODIFILI, ESTADOFILIAL, RAZASOCI, CENTROCUSTO,
+       NOMECENTCUST, CHAPA, NOMEPESS, DATAACES, EQUIPAMENTO, REFEICAO, HORA_ACESSO
+{FILTROS_ACESSOS_REFEITORIO}
 ORDER BY DATAACES, CHAPA, HORA_ACESSO
+"""
+
+SQL_QUANTIDADE_POR_REFEICAO = f"""
+SELECT REFEICAO, COUNT(*) AS QUANTIDADE
+{FILTROS_ACESSOS_REFEITORIO}
+GROUP BY REFEICAO
+ORDER BY REFEICAO
 """
 
 SQL_FERIAS = """
@@ -212,6 +223,19 @@ def acessos_refeitorio(
                       prefix="SURICATO")
 
 
+@app.get("/api/v1/acessos-refeitorio/por-refeicao", dependencies=[Depends(authorize)])
+def quantidade_por_refeicao(
+    codcoligada: Annotated[int, Query(ge=1)],
+    codfilial: Annotated[int, Query(ge=1)],
+    datainicio: date,
+    datafim: date,
+) -> dict[str, object]:
+    """Conta os acessos do período por refeição, incluindo as marcações fora de horário."""
+    return query_rows(SQL_QUANTIDADE_POR_REFEICAO,
+                      period_binds(codcoligada, codfilial, datainicio, datafim),
+                      prefix="SURICATO", fetch_decimals=False)
+
+
 def period_binds(
     codcoligada: int, codfilial: int, datainicio: date, datafim: date
 ) -> dict[str, int | datetime]:
@@ -251,11 +275,14 @@ def competence_binds(
     }
 
 
-def query_rows(sql: str, binds: dict[str, int | datetime], *, prefix: str = "ORACLE") -> dict[str, object]:
+def query_rows(
+    sql: str, binds: dict[str, int | datetime], *, prefix: str = "ORACLE",
+    fetch_decimals: bool = True,
+) -> dict[str, object]:
     try:
         with db_connection(prefix) as connection:
             cursor = connection.cursor()
-            cursor.execute(sql, binds, fetch_decimals=True)
+            cursor.execute(sql, binds, fetch_decimals=fetch_decimals)
             columns = [column[0] for column in cursor.description]
             rows = [
                 {key: str(value) if isinstance(value, Decimal) else value

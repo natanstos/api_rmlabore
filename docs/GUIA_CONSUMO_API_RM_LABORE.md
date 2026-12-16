@@ -128,3 +128,9 @@ GET /api/v1/acessos-refeitorio?codcoligada=1&codfilial=2&datainicio=2026-12-01&d
 ```
 
 A resposta contém `total` e `data`. Cada registro traz `CODCOLIGADA`, `CODIFILI`, `ESTADOFILIAL`, `RAZASOCI`, `CENTROCUSTO`, `NOMECENTCUST`, `CHAPA`, `NOMEPESS`, `DATAACES`, `EQUIPAMENTO`, `REFEICAO` e `HORA_ACESSO`.
+
+### Quantidade de acessos por refeição
+
+`GET /api/v1/acessos-refeitorio/por-refeicao` recebe os mesmos quatro filtros e a mesma chave da consulta detalhada. Cada item de `data` contém `REFEICAO` e `QUANTIDADE` (inteiro). A contagem considera as marcações de todo o período, inclusive o último dia. Quando há marcações classificadas como `fora_horario`, elas aparecem em um grupo próprio.
+
+`total` indica quantos grupos foram retornados. A soma das quantidades corresponde ao total da consulta detalhada com os mesmos filtros. Um período sem marcações retorna `{"total":0,"data":[]}`.
