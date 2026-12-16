@@ -134,3 +134,12 @@ A resposta contém `total` e `data`. Cada registro traz `CODCOLIGADA`, `CODIFILI
 `GET /api/v1/acessos-refeitorio/por-refeicao` recebe os mesmos quatro filtros e a mesma chave da consulta detalhada. Cada item de `data` contém `REFEICAO` e `QUANTIDADE` (inteiro). A contagem considera as marcações de todo o período, inclusive o último dia. Quando há marcações classificadas como `fora_horario`, elas aparecem em um grupo próprio.
 
 `total` indica quantos grupos foram retornados. A soma das quantidades corresponde ao total da consulta detalhada com os mesmos filtros. Um período sem marcações retorna `{"total":0,"data":[]}`.
+
+### Quantidades por centro de custo e equipamento ou por colaborador
+
+As duas rotas abaixo usam a mesma chave e os filtros `codcoligada`, `codfilial`, `datainicio` e `datafim`. Cada grupo acumula todo o intervalo, inclusive as marcações fora de horário. O campo `total` informa a quantidade de grupos, e cada item de `data` traz sua `QUANTIDADE` de acessos.
+
+| Rota GET | Campos retornados por grupo |
+|---|---|
+| `/api/v1/acessos-refeitorio/por-refeicao-centro-equipamento` | `CODCOLIGADA`, `CODIFILI`, `ESTADOFILIAL`, `RAZASOCI`, `CENTROCUSTO`, `NOMECENTCUST`, `EQUIPAMENTO`, `REFEICAO`, `QUANTIDADE` |
+| `/api/v1/acessos-refeitorio/por-colaborador` | `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE` |
