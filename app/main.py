@@ -118,6 +118,22 @@ GROUP BY REFEICAO
 ORDER BY REFEICAO
 """
 
+SQL_REFEICAO_CENTRO_EQUIPAMENTO = f"""
+SELECT CODCOLIGADA, CODIFILI, ESTADOFILIAL, RAZASOCI, CENTROCUSTO,
+       NOMECENTCUST, EQUIPAMENTO, REFEICAO, COUNT(*) AS QUANTIDADE
+{FILTROS_ACESSOS_REFEITORIO}
+GROUP BY CODCOLIGADA, CODIFILI, ESTADOFILIAL, RAZASOCI, CENTROCUSTO,
+         NOMECENTCUST, EQUIPAMENTO, REFEICAO
+ORDER BY REFEICAO, CENTROCUSTO, EQUIPAMENTO
+"""
+
+SQL_ACESSOS_POR_COLABORADOR = f"""
+SELECT CODCOLIGADA, CODIFILI AS FILIAL, CHAPA, NOMEPESS AS NOME, COUNT(*) AS QUANTIDADE
+{FILTROS_ACESSOS_REFEITORIO}
+GROUP BY CODCOLIGADA, CODIFILI, CHAPA, NOMEPESS
+ORDER BY CHAPA, NOMEPESS
+"""
+
 SQL_FERIAS = """
 SELECT CODCOLIGADA, CODFILIAL, FILIAL_WINTHOR, CODSECAO, CCUSTO,
        SUM(FERIAS) AS FERIAS
@@ -237,7 +253,10 @@ def quantidade_por_refeicao(
 
 
 def period_binds(
-    codcoligada: int, codfilial: int, datainicio: date, datafim: date
+    codcoligada: Annotated[int, Query(ge=1)],
+    codfilial: Annotated[int, Query(ge=1)],
+    datainicio: date,
+    datafim: date,
 ) -> dict[str, int | datetime]:
     if datafim < datainicio:
         raise HTTPException(status_code=422, detail="datafim must be on or after datainicio")
@@ -251,6 +270,22 @@ def period_binds(
         "DATAINICIO": datetime.combine(datainicio, time.min),
         "DATAFIM_EXCLUSIVE": datetime.combine(exclusive_end, time.min),
     }
+
+
+@app.get("/api/v1/acessos-refeitorio/por-refeicao-centro-equipamento", dependencies=[Depends(authorize)])
+def acessos_por_refeicao_centro_equipamento(
+    binds: Annotated[dict[str, int | datetime], Depends(period_binds)],
+) -> dict[str, object]:
+    """Conta os acessos por refeição, centro de custo e equipamento no período inteiro."""
+    return query_rows(SQL_REFEICAO_CENTRO_EQUIPAMENTO, binds, prefix="SURICATO", fetch_decimals=False)
+
+
+@app.get("/api/v1/acessos-refeitorio/por-colaborador", dependencies=[Depends(authorize)])
+def acessos_por_colaborador(
+    binds: Annotated[dict[str, int | datetime], Depends(period_binds)],
+) -> dict[str, object]:
+    """Soma os acessos de cada colaborador no período inteiro, incluindo fora de horário."""
+    return query_rows(SQL_ACESSOS_POR_COLABORADOR, binds, prefix="SURICATO", fetch_decimals=False)
 
 
 @app.get("/api/v1/rateio-inss", dependencies=[Depends(authorize)])
