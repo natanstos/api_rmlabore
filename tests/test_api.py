@@ -69,6 +69,25 @@ class ApiTest(unittest.TestCase):
         self.assertTrue(connection.cursor_obj.fetch_decimals)
         self.assertTrue(connection.closed)
 
+    def test_refeitorio_uses_suricato_and_inclusive_access_dates(self):
+        url = ("/api/v1/acessos-refeitorio?codcoligada=1&codfilial=2"
+               "&datainicio=2026-12-01&datafim=2026-12-01")
+        headers = {"X-API-Key": "test-secret"}
+        connection = FakeConnection()
+        with patch("app.main.db_connection", return_value=connection) as connect:
+            self.assertEqual(self.client.get(url).status_code, 401)
+            self.assertEqual(self.client.get(url.replace("datafim=2026-12-01", "datafim=2026-11-30"),
+                                             headers=headers).status_code, 422)
+            connect.assert_not_called()
+            response = self.client.get(url, headers=headers)
+            connect.assert_called_once_with("SURICATO")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("FROM DTI_VW_ACESSOS_REFEITORIO", connection.cursor_obj.statement)
+        self.assertEqual(connection.cursor_obj.parameters, {
+            "CODCOLIGADA": 1, "CODFILIAL": 2, "DATAINICIO": datetime(2026, 12, 1),
+            "DATAFIM_EXCLUSIVE": datetime(2026, 12, 2),
+        })
+
     def test_rejects_missing_key_and_invalid_month(self):
         self.assertEqual(self.client.get(self.url).status_code, 401)
         invalid = self.client.get(self.url.replace("mes=12", "mes=13"),

@@ -118,3 +118,13 @@ Para consultar folha, quinzena, IRRF ou INSS, troque o caminho e leia os campos 
 | `503` | Falha no acesso ao RM; corpo `{"detail": "RM database unavailable"}`. |
 
 `GET /health` retorna `{"status": "ok"}` quando o processo HTTP está ativo. Esse endpoint não verifica a conexão com o Oracle.
+
+## Acessos ao refeitório
+
+`GET /api/v1/acessos-refeitorio` consulta a view `SURICATO.DTI_VW_ACESSOS_REFEITORIO` com a mesma autenticação `X-API-Key` dos rateios. Informe `codcoligada`, `codfilial`, `datainicio` e `datafim`. O período inclui as duas datas e considera a data da marcação (`DATAACES`).
+
+```http
+GET /api/v1/acessos-refeitorio?codcoligada=1&codfilial=2&datainicio=2026-12-01&datafim=2026-12-01
+```
+
+A resposta contém `total` e `data`. Cada registro traz `CODCOLIGADA`, `CODIFILI`, `ESTADOFILIAL`, `RAZASOCI`, `CENTROCUSTO`, `NOMECENTCUST`, `CHAPA`, `NOMEPESS`, `DATAACES`, `EQUIPAMENTO`, `REFEICAO` e `HORA_ACESSO`.

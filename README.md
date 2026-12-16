@@ -99,3 +99,7 @@ X-API-Key: SUA_CHAVE
 - 03/12/2026: adicionados os rateios de FGTS, IRRF e férias.
 - 15/12/2026: o rateio de férias passou a filtrar pela sobreposição do período `datainicio`–`datafim`.
 - 15/12/2026: adicionada a consulta de rateio do INSS.
+
+## Acessos ao refeitório do Suricato
+
+Para habilitar `GET /api/v1/acessos-refeitorio`, aplique `VW_DTI_ACESSOS_REFEITORIO.sql` no schema `SURICATO` e configure `SURICATO_DSN`, `SURICATO_USER` e `SURICATO_PASSWORD` no `.env` do serviço conforme o `.env.example`. Recrie o contêiner com `docker compose up -d --build` para carregar a nova configuração. Os rateios continuam usando a conexão `ORACLE_*`.

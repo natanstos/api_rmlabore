@@ -96,6 +96,17 @@ WHERE CODCOLIGADA = :CODCOLIGADA
   AND MESCOMP = :MES
 """
 
+SQL_ACESSOS_REFEITORIO = """
+SELECT CODCOLIGADA, CODIFILI, ESTADOFILIAL, RAZASOCI, CENTROCUSTO,
+       NOMECENTCUST, CHAPA, NOMEPESS, DATAACES, EQUIPAMENTO, REFEICAO, HORA_ACESSO
+FROM DTI_VW_ACESSOS_REFEITORIO
+WHERE CODCOLIGADA = :CODCOLIGADA
+  AND CODIFILI = :CODFILIAL
+  AND DATAACES >= :DATAINICIO
+  AND DATAACES < :DATAFIM_EXCLUSIVE
+ORDER BY DATAACES, CHAPA, HORA_ACESSO
+"""
+
 SQL_FERIAS = """
 SELECT CODCOLIGADA, CODFILIAL, FILIAL_WINTHOR, CODSECAO, CCUSTO, FERIAS
 FROM DTI_VW_RATEIO_FERIAS
@@ -141,7 +152,7 @@ def rateio_folha(
     anocomp: Annotated[int, Query(ge=1900, le=2100)],
     mes: Annotated[int, Query(ge=1, le=12)],
 ) -> dict[str, object]:
-    return query_rateio(SQL, competence_binds(codcoligada, codfilial, anocomp, mes))
+    return query_rows(SQL, competence_binds(codcoligada, codfilial, anocomp, mes))
 
 
 @app.get("/api/v1/rateio-quinzena", dependencies=[Depends(authorize)])
@@ -151,7 +162,7 @@ def rateio_quinzena(
     anocomp: Annotated[int, Query(ge=1900, le=2100)],
     mes: Annotated[int, Query(ge=1, le=12)],
 ) -> dict[str, object]:
-    return query_rateio(SQL_QUINZENA, competence_binds(codcoligada, codfilial, anocomp, mes))
+    return query_rows(SQL_QUINZENA, competence_binds(codcoligada, codfilial, anocomp, mes))
 
 
 @app.get("/api/v1/rateio-fgts", dependencies=[Depends(authorize)])
@@ -161,7 +172,7 @@ def rateio_fgts(
     anocomp: Annotated[int, Query(ge=1900, le=2100)],
     mes: Annotated[int, Query(ge=1, le=12)],
 ) -> dict[str, object]:
-    return query_rateio(SQL_FGTS, competence_binds(codcoligada, codfilial, anocomp, mes))
+    return query_rows(SQL_FGTS, competence_binds(codcoligada, codfilial, anocomp, mes))
 
 
 @app.get("/api/v1/rateio-irrf", dependencies=[Depends(authorize)])
@@ -171,7 +182,7 @@ def rateio_irrf(
     anocomp: Annotated[int, Query(ge=1900, le=2100)],
     mes: Annotated[int, Query(ge=1, le=12)],
 ) -> dict[str, object]:
-    return query_rateio(SQL_IRRF, competence_binds(codcoligada, codfilial, anocomp, mes))
+    return query_rows(SQL_IRRF, competence_binds(codcoligada, codfilial, anocomp, mes))
 
 
 @app.get("/api/v1/rateio-ferias", dependencies=[Depends(authorize)])
@@ -182,18 +193,37 @@ def rateio_ferias(
     datafim: date,
 ) -> dict[str, object]:
     """Return vacations whose periods overlap the inclusive requested dates."""
+    return query_rows(SQL_FERIAS, period_binds(codcoligada, codfilial, datainicio, datafim))
+
+
+@app.get("/api/v1/acessos-refeitorio", dependencies=[Depends(authorize)])
+def acessos_refeitorio(
+    codcoligada: Annotated[int, Query(ge=1)],
+    codfilial: Annotated[int, Query(ge=1)],
+    datainicio: date,
+    datafim: date,
+) -> dict[str, object]:
+    """Consulta os acessos do Suricato pela data da marcação, incluindo o dia final."""
+    return query_rows(SQL_ACESSOS_REFEITORIO,
+                      period_binds(codcoligada, codfilial, datainicio, datafim),
+                      prefix="SURICATO")
+
+
+def period_binds(
+    codcoligada: int, codfilial: int, datainicio: date, datafim: date
+) -> dict[str, int | datetime]:
     if datafim < datainicio:
         raise HTTPException(status_code=422, detail="datafim must be on or after datainicio")
     try:
         exclusive_end = datafim + timedelta(days=1)
     except OverflowError:
         raise HTTPException(status_code=422, detail="datafim exceeds the supported range") from None
-    return query_rateio(SQL_FERIAS, {
+    return {
         "CODCOLIGADA": codcoligada,
         "CODFILIAL": codfilial,
         "DATAINICIO": datetime.combine(datainicio, time.min),
         "DATAFIM_EXCLUSIVE": datetime.combine(exclusive_end, time.min),
-    })
+    }
 
 
 @app.get("/api/v1/rateio-inss", dependencies=[Depends(authorize)])
@@ -204,7 +234,7 @@ def rateio_inss(
     mes: Annotated[int, Query(ge=1, le=12)],
 ) -> dict[str, object]:
     """Return all INSS allocation components for the requested competence."""
-    return query_rateio(SQL_INSS, competence_binds(codcoligada, codfilial, anocomp, mes))
+    return query_rows(SQL_INSS, competence_binds(codcoligada, codfilial, anocomp, mes))
 
 
 def competence_binds(
@@ -218,9 +248,9 @@ def competence_binds(
     }
 
 
-def query_rateio(sql: str, binds: dict[str, int | datetime]) -> dict[str, object]:
+def query_rows(sql: str, binds: dict[str, int | datetime], *, prefix: str = "ORACLE") -> dict[str, object]:
     try:
-        with db_connection() as connection:
+        with db_connection(prefix) as connection:
             cursor = connection.cursor()
             cursor.execute(sql, binds, fetch_decimals=True)
             columns = [column[0] for column in cursor.description]
@@ -230,6 +260,7 @@ def query_rateio(sql: str, binds: dict[str, int | datetime]) -> dict[str, object
                 for row in cursor.fetchall()
             ]
     except (oracledb.Error, RuntimeError, ValueError):
-        LOG.exception("RM query failed")
-        raise HTTPException(status_code=503, detail="RM database unavailable") from None
+        database = "RM" if prefix == "ORACLE" else "Suricato"
+        LOG.exception("%s query failed", database)
+        raise HTTPException(status_code=503, detail=f"{database} database unavailable") from None
     return {"total": len(rows), "data": rows}
