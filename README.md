@@ -75,7 +75,7 @@ X-API-Key: SUA_CHAVE
 
 ### `GET /api/v1/rateio-ferias`
 
-Exige `codcoligada`, `codfilial`, `datainicio` e `datafim` (datas no formato `AAAA-MM-DD`). Retorna as linhas da view `DTI_VW_RATEIO_FERIAS` cujos períodos de férias se sobrepõem, inclusive nas datas limite, ao intervalo solicitado. `datafim` deve ser igual ou posterior a `datainicio`. A resposta mantém `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO` e `FERIAS`; períodos distintos podem gerar mais de uma linha para o mesmo centro de custo.
+Exige `codcoligada`, `codfilial`, `datainicio` e `datafim` (datas no formato `AAAA-MM-DD`). Consulta a view `DTI_VW_RATEIO_FERIAS` e inclui períodos de férias que se sobrepõem, inclusive nas datas limite, ao intervalo solicitado. Considera somente registros com `SEMBANCO = 0`. Agrupa por `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO` e `CCUSTO`, retornando a soma de `FERIAS` por grupo. `datafim` deve ser igual ou posterior a `datainicio`.
 
 ```http
 GET http://172.19.7.113:8766/api/v1/rateio-ferias?codcoligada=1&codfilial=1&datainicio=2026-12-01&datafim=2026-12-31

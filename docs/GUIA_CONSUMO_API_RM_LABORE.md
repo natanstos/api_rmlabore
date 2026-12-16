@@ -34,7 +34,7 @@ O endpoint de férias usa `GET` com parâmetros diferentes:
 | `datainicio` | data `AAAA-MM-DD` | início do intervalo solicitado | `2026-12-01` |
 | `datafim` | data `AAAA-MM-DD`, igual ou posterior a `datainicio` | fim inclusivo do intervalo solicitado | `2026-12-31` |
 
-Férias são incluídas quando o período `DATAINICIO`–`DATAFIM` da view se sobrepõe ao intervalo solicitado, incluindo as datas limite. Assim, férias que começaram antes de `datainicio` ou terminam depois de `datafim` também podem aparecer. Os quatro parâmetros de cada endpoint são obrigatórios e são vinculados à consulta Oracle.
+Férias são incluídas quando o período `DATAINICIO`–`DATAFIM` da view se sobrepõe ao intervalo solicitado, incluindo as datas limite. Assim, férias que começaram antes de `datainicio` ou terminam depois de `datafim` também podem aparecer. Somente registros com `SEMBANCO = 0` entram no resultado, que soma `FERIAS` por combinação de coligada, filial, filial WinThor, seção e centro de custo. Os quatro parâmetros de cada endpoint são obrigatórios e são vinculados à consulta Oracle.
 
 ## Endpoints e campos de retorno
 
@@ -46,7 +46,7 @@ Cada item de `data` contém **somente** os campos listados para seu endpoint:
 | `/api/v1/rateio-quinzena` | `VDTI_RATEIOQUINZENA` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `PROVENTOS`, `COMISSAO` |
 | `/api/v1/rateio-fgts` | `DTI_VW_RATEIO_FGTS` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `FGTS` |
 | `/api/v1/rateio-irrf` | `DTI_VW_RATEIO_IRRF` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `IRRF` |
-| `/api/v1/rateio-ferias` | `DTI_VW_RATEIO_FERIAS` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `FERIAS` |
+| `/api/v1/rateio-ferias` | `DTI_VW_RATEIO_FERIAS` (`SEMBANCO = 0`, agrupado por filial, seção e centro de custo) | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `CCUSTO`, `FERIAS` (soma) |
 | `/api/v1/rateio-inss` | `DTI_VW_RATEIO_INSS` | `CODCOLIGADA`, `CODFILIAL`, `FILIAL_WINTHOR`, `CODSECAO`, `OBRA`, `ANOCOMP`, `MESCOMP`, `CCUSTO`, `BASEINSS`, `EMPRESA`, `ACIDTRAB`, `SEGURADOS`, `SLFAMILIA`, `SLMATERNIDADE`, `TERCEIROS`, `VALOR_TOTAL` |
 
 Em todos eles, a resposta HTTP 200 tem esta estrutura:

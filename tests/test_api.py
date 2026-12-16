@@ -175,6 +175,12 @@ class ApiTest(unittest.TestCase):
         })
         self.assertIn("DATAINICIO < :DATAFIM_EXCLUSIVE", SQL_FERIAS)
         self.assertIn("DATAFIM >= :DATAINICIO", SQL_FERIAS)
+        self.assertIn("SEMBANCO = 0", SQL_FERIAS)
+        self.assertIn("SUM(FERIAS) AS FERIAS", SQL_FERIAS)
+        self.assertIn(
+            "GROUP BY CODCOLIGADA, CODFILIAL, FILIAL_WINTHOR, CODSECAO, CCUSTO",
+            SQL_FERIAS,
+        )
         self.assertTrue(connection.closed)
         self.assertEqual(self.client.get(url).status_code, 401)
         self.assertEqual(self.client.get(
