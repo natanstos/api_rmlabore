@@ -119,6 +119,10 @@ Para consultar folha, quinzena, IRRF ou INSS, troque o caminho e leia os campos 
 
 `GET /health` retorna `{"status": "ok"}` quando o processo HTTP está ativo. Esse endpoint não verifica a conexão com o Oracle.
 
+## Rateio do décimo terceiro
+
+`GET /api/v1/decimo` exige o cabeçalho `X-API-Key` e dispensa parâmetros. A resposta traz a quantidade de registros em `total` e todas as linhas e colunas da view `DTI_VW_RATEIO_DECIMO` em `data`.
+
 ## Acessos ao refeitório
 
 `GET /api/v1/acessos-refeitorio` consulta a view `SURICATO.DTI_VW_ACESSOS_REFEITORIO` com a mesma autenticação `X-API-Key` dos rateios. Informe `codcoligada`, `codfilial`, `datainicio` e `datafim`. O período inclui as duas datas e considera a data da marcação (`DATAACES`).

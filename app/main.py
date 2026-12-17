@@ -175,6 +175,12 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/api/v1/decimo", dependencies=[Depends(authorize)])
+def decimo() -> dict[str, object]:
+    """Retorna o rateio do décimo terceiro disponível na view do RM."""
+    return query_rows("SELECT * FROM DTI_VW_RATEIO_DECIMO", {})
+
+
 @app.get("/api/v1/rateio-folha", dependencies=[Depends(authorize)])
 def rateio_folha(
     codcoligada: Annotated[int, Query(ge=1)],
