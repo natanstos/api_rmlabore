@@ -1,6 +1,6 @@
 # Guia de consumo da API RM Labore
 
-Este arquivo descreve o contrato HTTP para integrar outro projeto à API RM Labore. As consultas são somente de leitura e retornam rateios do RM por coligada e filial, filtrados por competência ou período de férias.
+Este arquivo descreve o contrato HTTP para integrar outro projeto à API RM Labore. As consultas de rateio são somente de leitura e retornam dados do RM por coligada e filial, filtrados por competência ou período de férias. A API também consulta e insere eventos programados.
 
 ## Endereço e autenticação
 
@@ -135,6 +135,22 @@ X-API-Key: SUA_CHAVE
 ```
 
 Cada item de `data` contém `CODCOLIGADA`, `CHAPA`, `CODEVENTO`, `ID`, `MESINIC`, `ANOINIC`, `MESFIM`, `ANOFIM`, `SEMPREVALIDO`, `TIPO`, `COMPLEMENTO1`, `COMPLEMENTO2`, `CODCCUSTO`, `VALOR`, `RECCREATEDBY`, `RECCREATEDON`, `RECMODIFIEDBY` e `RECMODIFIEDON`. `total` é a quantidade de registros retornados. Valores Oracle `NUMBER` são strings decimais; campos `DATE` são serializados como data e hora em ISO 8601 quando presentes.
+
+### Inserir um evento programado
+
+`POST /api/v1/eventos-programados` recebe JSON e a mesma chave `X-API-Key`. Campos obrigatórios: `CODCOLIGADA`, `CHAPA`, `CODEVENTO`, `ID`, `MESINIC`, `ANOINIC` e `TIPO`. A chave da tabela é composta por `CODCOLIGADA`, `CHAPA`, `CODEVENTO` e `ID`.
+
+Campos opcionais: `MESFIM`, `ANOFIM`, `SEMPREVALIDO` (padrão `0`), `COMPLEMENTO1`, `COMPLEMENTO2`, `CODCCUSTO` e `VALOR`. Quando `SEMPREVALIDO = 0`, informe `MESFIM` e `ANOFIM`; as duas datas de fim devem ser fornecidas juntas e não podem anteceder o início. O valor deve ter até 15 dígitos e duas casas decimais. `CHAPA` aceita até 16 caracteres, `CODEVENTO` até 4, os complementos até 30 e o centro de custo até 25. A API preenche `RECCREATEDBY = API_RMLABORE` e `RECCREATEDON = SYSDATE`. Campos de auditoria não são aceitos no JSON.
+
+```http
+POST /api/v1/eventos-programados HTTP/1.1
+X-API-Key: SUA_CHAVE
+Content-Type: application/json
+
+{"CODCOLIGADA":1,"CHAPA":"0001","CODEVENTO":"100","ID":1,"MESINIC":12,"ANOINIC":2026,"MESFIM":12,"ANOFIM":2027,"SEMPREVALIDO":0,"TIPO":3,"VALOR":"123.45"}
+```
+
+O sucesso retorna HTTP 201 e a chave criada, por exemplo `{"CODCOLIGADA":1,"CHAPA":"0001","CODEVENTO":"100","ID":1}`. Uma chave já existente retorna HTTP 409; referência ou valor recusado pelo Oracle retorna HTTP 422. Erros de conexão retornam HTTP 503. Nenhuma linha é inserida em caso de erro.
 
 ## Acessos ao refeitório
 

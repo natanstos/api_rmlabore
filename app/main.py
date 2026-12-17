@@ -1,4 +1,4 @@
-"""Read-only HTTP access to RM payroll allocation data."""
+"""HTTP access to RM payroll allocation and scheduled event data."""
 
 import hmac
 import logging
@@ -6,11 +6,12 @@ import os
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 import oracledb
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from fastapi.openapi.docs import get_swagger_ui_html
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.db import db_connection, required_env
 from app.utils.logger_config import configure_logging
@@ -158,6 +159,47 @@ WHERE CODCOLIGADA = :CODCOLIGADA
   AND (:CODEVENTO IS NULL OR CODEVENTO = :CODEVENTO)
 ORDER BY CHAPA, CODEVENTO, ID
 """
+
+SQL_INSERIR_EVENTO_PROGRAMADO = """
+INSERT INTO RM.PFEVENTOSPROG (
+    CODCOLIGADA, CHAPA, CODEVENTO, ID, MESINIC, ANOINIC, MESFIM, ANOFIM,
+    SEMPREVALIDO, TIPO, COMPLEMENTO1, COMPLEMENTO2, CODCCUSTO, VALOR,
+    RECCREATEDBY, RECCREATEDON
+) VALUES (
+    :CODCOLIGADA, :CHAPA, :CODEVENTO, :ID, :MESINIC, :ANOINIC, :MESFIM,
+    :ANOFIM, :SEMPREVALIDO, :TIPO, :COMPLEMENTO1, :COMPLEMENTO2,
+    :CODCCUSTO, :VALOR, 'API_RMLABORE', SYSDATE
+)
+"""
+
+
+class NovoEventoProgramado(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    CODCOLIGADA: int = Field(ge=1, le=99999)
+    CHAPA: str = Field(min_length=1, max_length=16)
+    CODEVENTO: str = Field(min_length=1, max_length=4)
+    ID: int = Field(ge=0, le=99999)
+    MESINIC: int = Field(ge=1, le=12)
+    ANOINIC: int = Field(ge=1900, le=2100)
+    MESFIM: int | None = Field(default=None, ge=1, le=12)
+    ANOFIM: int | None = Field(default=None, ge=1900, le=2100)
+    SEMPREVALIDO: Literal[0, 1] = 0
+    TIPO: int = Field(ge=0, le=99999)
+    COMPLEMENTO1: str | None = Field(default=None, max_length=30)
+    COMPLEMENTO2: str | None = Field(default=None, max_length=30)
+    CODCCUSTO: str | None = Field(default=None, max_length=25)
+    VALOR: Decimal | None = Field(default=None, max_digits=15, decimal_places=2)
+
+    @model_validator(mode="after")
+    def validate_period(self):
+        if (self.MESFIM is None) != (self.ANOFIM is None):
+            raise ValueError("MESFIM and ANOFIM must be supplied together")
+        if self.SEMPREVALIDO == 0 and self.MESFIM is None:
+            raise ValueError("MESFIM and ANOFIM are required when SEMPREVALIDO is 0")
+        if self.MESFIM is not None and self.ANOFIM * 100 + self.MESFIM < self.ANOINIC * 100 + self.MESINIC:
+            raise ValueError("The end competence cannot precede the start competence")
+        return self
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -333,6 +375,39 @@ def eventos_programados(
         "CHAPA": chapa,
         "CODEVENTO": codevento,
     })
+
+
+@app.post("/api/v1/eventos-programados", status_code=status.HTTP_201_CREATED,
+          dependencies=[Depends(authorize)])
+def inserir_evento_programado(evento: NovoEventoProgramado) -> dict[str, object]:
+    """Insert one scheduled payroll event into RM.PFEVENTOSPROG."""
+    try:
+        with db_connection() as connection:
+            try:
+                connection.cursor().execute(
+                    SQL_INSERIR_EVENTO_PROGRAMADO, evento.model_dump()
+                )
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+    except oracledb.IntegrityError as exc:
+        code = getattr(exc.args[0], "code", None)
+        if code == 1:
+            raise HTTPException(status_code=409, detail="Scheduled event already exists") from None
+        if code in (2290, 2291, 1400):
+            raise HTTPException(status_code=422, detail="Invalid scheduled event reference or value") from None
+        LOG.exception("RM scheduled event insert failed")
+        raise HTTPException(status_code=503, detail="RM database unavailable") from None
+    except (oracledb.Error, RuntimeError, ValueError):
+        LOG.exception("RM scheduled event insert failed")
+        raise HTTPException(status_code=503, detail="RM database unavailable") from None
+    return {
+        "CODCOLIGADA": evento.CODCOLIGADA,
+        "CHAPA": evento.CHAPA,
+        "CODEVENTO": evento.CODEVENTO,
+        "ID": evento.ID,
+    }
 
 
 def competence_binds(

@@ -7,7 +7,7 @@ from unittest.mock import patch
 import oracledb
 from fastapi.testclient import TestClient
 
-from app.main import SQL, SQL_EVENTOS_PROGRAMADOS, SQL_FERIAS, SQL_FGTS, SQL_INSS, SQL_IRRF, SQL_QUINZENA, app
+from app.main import SQL, SQL_EVENTOS_PROGRAMADOS, SQL_FERIAS, SQL_FGTS, SQL_INSS, SQL_INSERIR_EVENTO_PROGRAMADO, SQL_IRRF, SQL_QUINZENA, app
 
 
 class FakeCursor:
@@ -35,6 +35,8 @@ class FakeConnection:
     def __init__(self, cursor=None):
         self.cursor_obj = cursor or FakeCursor()
         self.closed = False
+        self.commits = 0
+        self.rollbacks = 0
 
     def __enter__(self):
         return self
@@ -44,6 +46,12 @@ class FakeConnection:
 
     def cursor(self):
         return self.cursor_obj
+
+    def commit(self):
+        self.commits += 1
+
+    def rollback(self):
+        self.rollbacks += 1
 
 
 class ApiTest(unittest.TestCase):
@@ -290,6 +298,52 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.client.get(url).status_code, 401)
         self.assertEqual(self.client.get(url.replace("mes=12", "mes=13"),
                                          headers=headers).status_code, 422)
+
+    def test_insert_scheduled_event_commits_bound_values(self):
+        payload = {
+            "CODCOLIGADA": 1, "CHAPA": "0001", "CODEVENTO": "100",
+            "ID": 2, "MESINIC": 12, "ANOINIC": 2026, "SEMPREVALIDO": 1,
+            "TIPO": 3, "VALOR": "123.45",
+        }
+        connection = FakeConnection()
+        url = "/api/v1/eventos-programados"
+        headers = {"X-API-Key": "test-secret"}
+        with patch("app.main.db_connection", return_value=connection) as connect:
+            self.assertEqual(self.client.post(url, json=payload).status_code, 401)
+            self.assertEqual(self.client.post(url, json={**payload, "MESINIC": 13},
+                                              headers=headers).status_code, 422)
+            self.assertEqual(self.client.post(url, json={**payload, "SEMPREVALIDO": 0},
+                                              headers=headers).status_code, 422)
+            connect.assert_not_called()
+            response = self.client.post(url, json=payload, headers=headers)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json(), {
+            "CODCOLIGADA": 1, "CHAPA": "0001", "CODEVENTO": "100", "ID": 2,
+        })
+        self.assertIs(connection.cursor_obj.statement, SQL_INSERIR_EVENTO_PROGRAMADO)
+        self.assertEqual(connection.cursor_obj.parameters["VALOR"], Decimal("123.45"))
+        self.assertEqual(connection.cursor_obj.parameters["CHAPA"], "0001")
+        self.assertEqual(connection.commits, 1)
+        self.assertEqual(connection.rollbacks, 0)
+        self.assertTrue(connection.closed)
+
+    def test_insert_scheduled_event_duplicate_rolls_back(self):
+        class DuplicateCursor(FakeCursor):
+            def execute(self, statement, parameters, **kwargs):
+                raise oracledb.IntegrityError(type("OracleError", (), {"code": 1})())
+
+        payload = {
+            "CODCOLIGADA": 1, "CHAPA": "0001", "CODEVENTO": "100",
+            "ID": 2, "MESINIC": 12, "ANOINIC": 2026, "SEMPREVALIDO": 1,
+            "TIPO": 3,
+        }
+        connection = FakeConnection(DuplicateCursor())
+        with patch("app.main.db_connection", return_value=connection):
+            response = self.client.post("/api/v1/eventos-programados", json=payload,
+                                        headers={"X-API-Key": "test-secret"})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(connection.commits, 0)
+        self.assertEqual(connection.rollbacks, 1)
 
     def test_database_error_returns_no_internal_details(self):
         with patch("app.main.db_connection", side_effect=oracledb.DatabaseError("secret")):

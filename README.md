@@ -1,6 +1,6 @@
 # API RM Labore
 
-API FastAPI somente de leitura para views de rateio do RM Oracle. A implantação usa Docker Compose, Oracle Linux 8 e `python-oracledb` em modo Thick com Oracle Instant Client.
+API FastAPI para consultar rateios e eventos programados do RM Oracle e inserir eventos programados. A implantação usa Docker Compose, Oracle Linux 8 e `python-oracledb` em modo Thick com Oracle Instant Client.
 
 ## Porta e acesso
 
@@ -102,6 +102,10 @@ X-API-Key: SUA_CHAVE
 
 A resposta segue o formato `{"total": n, "data": [...]}` e inclui as 18 colunas da tabela. Consulte o [guia de consumo](docs/GUIA_CONSUMO_API_RM_LABORE.md) para os campos e regras.
 
+### `POST /api/v1/eventos-programados`
+
+Insere um evento na mesma tabela. Exige `X-API-Key` e um corpo JSON com `CODCOLIGADA`, `CHAPA`, `CODEVENTO`, `ID`, `MESINIC`, `ANOINIC` e `TIPO`. Informe `SEMPREVALIDO: 1` para evento sem fim, ou `SEMPREVALIDO: 0` com `MESFIM` e `ANOFIM`. A API registra `RECCREATEDBY` e `RECCREATEDON` automaticamente. Retorna HTTP 201 com a chave composta, 409 se ela já existir e 422 para dados ou referências inválidos.
+
 ## Histórico
 
 - 01/12/2026: API inicial instalada com systemd e consulta Oracle validada.
@@ -111,6 +115,7 @@ A resposta segue o formato `{"total": n, "data": [...]}` e inclui as 18 colunas 
 - 15/12/2026: o rateio de férias passou a filtrar pela sobreposição do período `datainicio`–`datafim`.
 - 15/12/2026: adicionada a consulta de rateio do INSS.
 - 17/12/2026: adicionada a consulta de eventos programados do RM.
+- 17/12/2026: adicionada a inserção de eventos programados do RM.
 
 ## Acessos ao refeitório do Suricato
 
