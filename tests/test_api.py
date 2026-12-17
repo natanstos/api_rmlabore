@@ -7,7 +7,7 @@ from unittest.mock import patch
 import oracledb
 from fastapi.testclient import TestClient
 
-from app.main import SQL, SQL_FERIAS, SQL_FGTS, SQL_INSS, SQL_IRRF, SQL_QUINZENA, app
+from app.main import SQL, SQL_EVENTOS_PROGRAMADOS, SQL_FERIAS, SQL_FGTS, SQL_INSS, SQL_IRRF, SQL_QUINZENA, app
 
 
 class FakeCursor:
@@ -256,6 +256,40 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn("url: 'openapi.json'", response.text)
         self.assertEqual(self.client.get("/openapi.json").status_code, 200)
+
+    def test_eventos_programados_filters_valid_competence_and_optional_fields(self):
+        class EventosCursor(FakeCursor):
+            description = [(name,) for name in (
+                "CODCOLIGADA", "CHAPA", "CODEVENTO", "ID", "MESINIC", "ANOINIC",
+                "MESFIM", "ANOFIM", "SEMPREVALIDO", "TIPO", "COMPLEMENTO1",
+                "COMPLEMENTO2", "CODCCUSTO", "VALOR", "RECCREATEDBY",
+                "RECCREATEDON", "RECMODIFIEDBY", "RECMODIFIEDON",
+            )]
+
+            def fetchall(self):
+                return [(1, "0001", "100", 2, 1, 2026, None, None, 1, 3,
+                         None, None, "10", Decimal("123.45"), "RM", None, None, None)]
+
+        connection = FakeConnection(EventosCursor())
+        url = ("/api/v1/eventos-programados?codcoligada=1&anocomp=2026&mes=12"
+               "&chapa=0001&codevento=100")
+        headers = {"X-API-Key": "test-secret"}
+        with patch("app.main.db_connection", return_value=connection):
+            response = self.client.get(url, headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["total"], 1)
+        self.assertEqual(response.json()["data"][0]["VALOR"], "123.45")
+        self.assertEqual(list(response.json()["data"][0]), [name for name, in EventosCursor.description])
+        self.assertIs(connection.cursor_obj.statement, SQL_EVENTOS_PROGRAMADOS)
+        self.assertEqual(connection.cursor_obj.parameters, {
+            "CODCOLIGADA": 1, "COMPETENCIA": 202612,
+            "CHAPA": "0001", "CODEVENTO": "100",
+        })
+        self.assertIn("SEMPREVALIDO = 1 OR", SQL_EVENTOS_PROGRAMADOS)
+        self.assertTrue(connection.closed)
+        self.assertEqual(self.client.get(url).status_code, 401)
+        self.assertEqual(self.client.get(url.replace("mes=12", "mes=13"),
+                                         headers=headers).status_code, 422)
 
     def test_database_error_returns_no_internal_details(self):
         with patch("app.main.db_connection", side_effect=oracledb.DatabaseError("secret")):

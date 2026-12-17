@@ -8,7 +8,7 @@ Base interna direta: `http://172.19.7.113:8766`
 
 Base pelo proxy central Nginx: `http://172.19.7.113:8800/api-rmlabore`
 
-Envie `X-API-Key: <sua-chave>` em todas as consultas de rateio. Obtenha a chave com o responsável pela API e guarde-a como segredo no projeto consumidor; não a inclua no código ou no Git. O endpoint `/health` dispensa essa chave.
+Envie `X-API-Key: <sua-chave>` em todas as consultas. Obtenha a chave com o responsável pela API e guarde-a como segredo no projeto consumidor; não a inclua no código ou no Git. O endpoint `/health` dispensa essa chave.
 
 O acesso direto e o proxy Nginx usam HTTP na rede interna. Há também uma rota no Caddy em `https://automacao.andradedistribuidor.com.br/api-rmlabore`, que deve ser usada quando o certificado HTTPS estiver válido. O prefixo `/api-rmlabore` é necessário **somente** nas URLs dos proxies.
 
@@ -122,6 +122,19 @@ Para consultar folha, quinzena, IRRF ou INSS, troque o caminho e leia os campos 
 ## Rateio do décimo terceiro
 
 `GET /api/v1/decimo` exige o cabeçalho `X-API-Key` e dispensa parâmetros. A resposta traz a quantidade de registros em `total` e todas as linhas e colunas da view `DTI_VW_RATEIO_DECIMO` em `data`.
+
+## Eventos programados
+
+`GET /api/v1/eventos-programados` consulta `RM.PFEVENTOSPROG`. Exige `codcoligada` (inteiro ≥ 1), `anocomp` (1900 a 2100), `mes` (1 a 12) e `X-API-Key`. Os filtros opcionais são `chapa` (até 16 caracteres) e `codevento` (até 4 caracteres). A tabela não contém `CODFILIAL`; portanto, a rota não recebe `codfilial`.
+
+A competência solicitada deve ser igual ou posterior a `ANOINIC`/`MESINIC`. O evento é incluído quando `SEMPREVALIDO = 1` ou quando `ANOFIM`/`MESFIM` é igual ou posterior à competência. Um evento sem data de fim e com `SEMPREVALIDO = 0` não é incluído. O início e o fim são inclusivos.
+
+```http
+GET /api/v1/eventos-programados?codcoligada=1&anocomp=2026&mes=12&chapa=0001&codevento=100 HTTP/1.1
+X-API-Key: SUA_CHAVE
+```
+
+Cada item de `data` contém `CODCOLIGADA`, `CHAPA`, `CODEVENTO`, `ID`, `MESINIC`, `ANOINIC`, `MESFIM`, `ANOFIM`, `SEMPREVALIDO`, `TIPO`, `COMPLEMENTO1`, `COMPLEMENTO2`, `CODCCUSTO`, `VALOR`, `RECCREATEDBY`, `RECCREATEDON`, `RECMODIFIEDBY` e `RECMODIFIEDON`. `total` é a quantidade de registros retornados. Valores Oracle `NUMBER` são strings decimais; campos `DATE` são serializados como data e hora em ISO 8601 quando presentes.
 
 ## Acessos ao refeitório
 

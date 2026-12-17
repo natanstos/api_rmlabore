@@ -91,6 +91,17 @@ GET http://172.19.7.113:8766/api/v1/rateio-inss?codcoligada=1&codfilial=1&anocom
 X-API-Key: SUA_CHAVE
 ```
 
+### `GET /api/v1/eventos-programados`
+
+Consulta `RM.PFEVENTOSPROG` por `codcoligada`, `anocomp` e `mes`. Retorna os eventos cujo início é igual ou anterior à competência e cujo fim é igual ou posterior a ela, ou que tenham `SEMPREVALIDO = 1`. `chapa` e `codevento` são filtros opcionais. A tabela não tem `CODFILIAL`.
+
+```http
+GET http://172.19.7.113:8766/api/v1/eventos-programados?codcoligada=1&anocomp=2026&mes=12&chapa=0001
+X-API-Key: SUA_CHAVE
+```
+
+A resposta segue o formato `{"total": n, "data": [...]}` e inclui as 18 colunas da tabela. Consulte o [guia de consumo](docs/GUIA_CONSUMO_API_RM_LABORE.md) para os campos e regras.
+
 ## Histórico
 
 - 01/12/2026: API inicial instalada com systemd e consulta Oracle validada.
@@ -99,6 +110,7 @@ X-API-Key: SUA_CHAVE
 - 03/12/2026: adicionados os rateios de FGTS, IRRF e férias.
 - 15/12/2026: o rateio de férias passou a filtrar pela sobreposição do período `datainicio`–`datafim`.
 - 15/12/2026: adicionada a consulta de rateio do INSS.
+- 17/12/2026: adicionada a consulta de eventos programados do RM.
 
 ## Acessos ao refeitório do Suricato
 

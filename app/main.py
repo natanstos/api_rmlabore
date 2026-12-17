@@ -146,6 +146,19 @@ WHERE CODCOLIGADA = :CODCOLIGADA
 GROUP BY CODCOLIGADA, CODFILIAL, FILIAL_WINTHOR, CODSECAO, CCUSTO
 """
 
+SQL_EVENTOS_PROGRAMADOS = """
+SELECT CODCOLIGADA, CHAPA, CODEVENTO, ID, MESINIC, ANOINIC, MESFIM,
+       ANOFIM, SEMPREVALIDO, TIPO, COMPLEMENTO1, COMPLEMENTO2, CODCCUSTO,
+       VALOR, RECCREATEDBY, RECCREATEDON, RECMODIFIEDBY, RECMODIFIEDON
+FROM RM.PFEVENTOSPROG
+WHERE CODCOLIGADA = :CODCOLIGADA
+  AND ANOINIC * 100 + MESINIC <= :COMPETENCIA
+  AND (SEMPREVALIDO = 1 OR ANOFIM * 100 + MESFIM >= :COMPETENCIA)
+  AND (:CHAPA IS NULL OR CHAPA = :CHAPA)
+  AND (:CODEVENTO IS NULL OR CODEVENTO = :CODEVENTO)
+ORDER BY CHAPA, CODEVENTO, ID
+"""
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     LOG.info("Starting API RM Labore (environment=%s)", os.getenv("APP_ENV", "unspecified"))
@@ -305,6 +318,23 @@ def rateio_inss(
     return query_rows(SQL_INSS, competence_binds(codcoligada, codfilial, anocomp, mes))
 
 
+@app.get("/api/v1/eventos-programados", dependencies=[Depends(authorize)])
+def eventos_programados(
+    codcoligada: Annotated[int, Query(ge=1)],
+    anocomp: Annotated[int, Query(ge=1900, le=2100)],
+    mes: Annotated[int, Query(ge=1, le=12)],
+    chapa: Annotated[str | None, Query(min_length=1, max_length=16)] = None,
+    codevento: Annotated[str | None, Query(min_length=1, max_length=4)] = None,
+) -> dict[str, object]:
+    """Return events valid in the requested competence, optionally filtered by employee or event."""
+    return query_rows(SQL_EVENTOS_PROGRAMADOS, {
+        "CODCOLIGADA": codcoligada,
+        "COMPETENCIA": anocomp * 100 + mes,
+        "CHAPA": chapa,
+        "CODEVENTO": codevento,
+    })
+
+
 def competence_binds(
     codcoligada: int, codfilial: int, anocomp: int, mes: int
 ) -> dict[str, int]:
@@ -317,7 +347,7 @@ def competence_binds(
 
 
 def query_rows(
-    sql: str, binds: dict[str, int | datetime], *, prefix: str = "ORACLE",
+    sql: str, binds: dict[str, int | str | datetime | None], *, prefix: str = "ORACLE",
     fetch_decimals: bool = True,
 ) -> dict[str, object]:
     try:
