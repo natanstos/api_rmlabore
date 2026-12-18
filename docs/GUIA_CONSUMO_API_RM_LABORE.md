@@ -176,3 +176,19 @@ As duas rotas abaixo usam a mesma chave e os filtros `codcoligada`, `codfilial`,
 |---|---|
 | `/api/v1/acessos-refeitorio/por-refeicao-centro-equipamento` | `CODCOLIGADA`, `CODIFILI`, `ESTADOFILIAL`, `RAZASOCI`, `CENTROCUSTO`, `NOMECENTCUST`, `EQUIPAMENTO`, `REFEICAO`, `QUANTIDADE` |
 | `/api/v1/acessos-refeitorio/por-colaborador` | `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE` |
+
+### Valor das refeições por colaborador
+
+`POST /api/v1/acessos-refeitorio/por-colaborador/valores` recebe `codcoligada`, `codfilial`, `datainicio`, `datafim` e `precos` no corpo JSON, além de `X-API-Key`. O Lecom fornece os preços em `precos`, usando exatamente os nomes retornados em `REFEICAO` pela view: `Cafe`, `Almoço`, `Jantar`, `Lanche`, `Lanche Tarde`, `Lanche Noite` e `fora_horario`. Os valores são decimais não negativos com até duas casas, enviados como strings. Informe `"fora_horario": "0.00"` quando essas marcações não forem cobradas.
+
+```http
+POST /api/v1/acessos-refeitorio/por-colaborador/valores HTTP/1.1
+X-API-Key: SUA_CHAVE
+Content-Type: application/json
+
+{"codcoligada":1,"codfilial":2,"datainicio":"2026-12-01","datafim":"2026-12-31","precos":{"Cafe":"3.25","Almoço":"12.50","Jantar":"10.00","Lanche":"2.00","Lanche Tarde":"2.00","Lanche Noite":"2.00","fora_horario":"0.00"}}
+```
+
+Cada item de `data` representa um colaborador e traz `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE`, `VALOR_TOTAL` e `REFEICOES`. Em `REFEICOES`, cada tipo traz `REFEICAO`, `QUANTIDADE`, `VALOR_UNITARIO` e `SUBTOTAL`. `VALOR_TOTAL` é a soma dos subtotais, sempre em string com duas casas decimais. O campo externo `total` conta os colaboradores. Se algum tipo encontrado no período não tiver preço, a API retorna HTTP 422 e lista os nomes ausentes em `detail.refeicoes`; nenhum total parcial é retornado.
+
+Para a grid do Lecom, use `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE` e `VALOR_TOTAL` como colunas visíveis. Guarde `CODCOLIGADA` e `REFEICOES` para conferência ou detalhamento. Os valores enviados pelo formulário são aplicados a todas as ocorrências do tipo no período informado.
