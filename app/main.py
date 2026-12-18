@@ -128,16 +128,17 @@ GROUP BY CODCOLIGADA, CODIFILI, ESTADOFILIAL, RAZASOCI, CENTROCUSTO,
 ORDER BY REFEICAO, CENTROCUSTO, EQUIPAMENTO
 """
 
-SQL_ACESSOS_POR_COLABORADOR = f"""
+SQL_ACESSOS_POR_COLABORADOR = """
 SELECT CODCOLIGADA, CODIFILI AS FILIAL, CHAPA, NOMEPESS AS NOME,
-       REFEICAO, COUNT(*) AS QUANTIDADE
+       COUNT(*) AS QUANTIDADE
 FROM DTI_VW_ACESSOS_REFEITORIO
 WHERE CODCOLIGADA = :CODCOLIGADA
   AND (:CODFILIAL IS NULL OR CODIFILI = :CODFILIAL)
+  AND REFEICAO IN ('Almoço', 'Jantar')
   AND DATAACES >= :DATAINICIO
   AND DATAACES < :DATAFIM_EXCLUSIVE
-GROUP BY CODCOLIGADA, CODIFILI, CHAPA, NOMEPESS, REFEICAO
-ORDER BY CODIFILI, CHAPA, REFEICAO
+GROUP BY CODCOLIGADA, CODIFILI, CHAPA, NOMEPESS
+ORDER BY CODIFILI, CHAPA
 """
 
 SQL_FERIAS = """
@@ -366,24 +367,10 @@ def acessos_por_refeicao_centro_equipamento(
 def acessos_por_colaborador(
     binds: Annotated[dict[str, int | datetime | None], Depends(colaborador_binds)],
 ) -> dict[str, object]:
-    """Conta acessos por colaborador e tipo de refeição, incluindo fora de horário."""
-    result = query_rows(SQL_ACESSOS_POR_COLABORADOR, binds,
-                        prefix="SURICATO", fetch_decimals=False)
-    employees: dict[tuple[object, object, object], dict[str, object]] = {}
-    for row in result["data"]:
-        key = (row["CODCOLIGADA"], row["FILIAL"], row["CHAPA"])
-        employee = employees.setdefault(key, {
-            "CODCOLIGADA": row["CODCOLIGADA"], "FILIAL": row["FILIAL"],
-            "CHAPA": row["CHAPA"], "NOME": row["NOME"],
-            "QUANTIDADE": 0, "REFEICOES": [],
-        })
-        quantity = int(row["QUANTIDADE"])
-        employee["QUANTIDADE"] += quantity
-        employee["REFEICOES"].append({
-            "REFEICAO": row["REFEICAO"], "QUANTIDADE": quantity,
-        })
-    data = list(employees.values())
-    return {"total": len(data), "data": data}
+    """Soma os acessos de almoço e jantar de cada colaborador por filial no período."""
+    return query_rows(SQL_ACESSOS_POR_COLABORADOR, binds,
+                      prefix="SURICATO", fetch_decimals=False)
+
 
 
 @app.get("/api/v1/rateio-inss", dependencies=[Depends(authorize)])

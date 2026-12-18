@@ -96,17 +96,16 @@ class ApiTest(unittest.TestCase):
             "DATAFIM_EXCLUSIVE": datetime(2026, 12, 2),
         })
 
-    def test_refeitorio_por_colaborador_returns_counts_by_meal_without_prices(self):
+    def test_refeitorio_por_colaborador_returns_lunch_and_dinner_total(self):
         class MealsCursor(FakeCursor):
             description = [(name,) for name in (
-                "CODCOLIGADA", "FILIAL", "CHAPA", "NOME", "REFEICAO", "QUANTIDADE",
+                "CODCOLIGADA", "FILIAL", "CHAPA", "NOME", "QUANTIDADE",
             )]
 
             def fetchall(self):
                 return [
-                    (1, 2, "0001", "Ana", "Almoço", 2),
-                    (1, 2, "0001", "Ana", "Cafe", 1),
-                    (1, 2, "0002", "Bia", "fora_horario", 1),
+                    (1, 2, "0001", "Ana", 3),
+                    (1, 2, "0002", "Bia", 1),
                 ]
 
         connection = FakeConnection(MealsCursor())
@@ -119,14 +118,8 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(response.json()["data"][0], {
             "CODCOLIGADA": 1, "FILIAL": 2, "CHAPA": "0001", "NOME": "Ana",
             "QUANTIDADE": 3,
-            "REFEICOES": [
-                {"REFEICAO": "Almoço", "QUANTIDADE": 2},
-                {"REFEICAO": "Cafe", "QUANTIDADE": 1},
-            ],
         })
-        self.assertEqual(response.json()["data"][1]["REFEICOES"], [
-            {"REFEICAO": "fora_horario", "QUANTIDADE": 1},
-        ])
+        self.assertIn("REFEICAO IN ('Almoço', 'Jantar')", SQL_ACESSOS_POR_COLABORADOR)
         self.assertIs(connection.cursor_obj.statement, SQL_ACESSOS_POR_COLABORADOR)
         self.assertTrue(connection.closed)
 
