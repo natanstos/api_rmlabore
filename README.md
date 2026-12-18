@@ -122,4 +122,4 @@ Insere um evento na mesma tabela. Exige `X-API-Key` e um corpo JSON com `CODCOLI
 
 Para habilitar `GET /api/v1/acessos-refeitorio`, aplique `VW_DTI_ACESSOS_REFEITORIO.sql` no schema `SURICATO` e configure `SURICATO_DSN`, `SURICATO_USER` e `SURICATO_PASSWORD` no `.env` do serviço conforme o `.env.example`. Recrie o contêiner com `docker compose up -d --build` para carregar a nova configuração. Os rateios continuam usando a conexão `ORACLE_*`.
 
-`GET /api/v1/acessos-refeitorio/por-colaborador` exige `codcoligada`, `datainicio` e `datafim`; `codfilial` é opcional. Sem filial, retorna colaboradores de todas as filiais da coligada no período. Cada colaborador traz a quantidade total e as quantidades por tipo em `REFEICOES`. O cálculo dos valores cabe ao formulário Lecom.
+`GET /api/v1/acessos-refeitorio/por-colaborador` exige `codcoligada`, `datainicio` e `datafim`; `codfilial` é opcional. Sem filial, retorna colaboradores de todas as filiais da coligada no período. Cada linha informa em `QUANTIDADE` a soma de almoços e jantares do colaborador na filial. O cálculo dos valores cabe ao formulário Lecom.

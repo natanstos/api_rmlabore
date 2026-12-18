@@ -38,7 +38,7 @@ As consultas `GET` retornam HTTP 200 com `{"total": número, "data": [...]}`. Se
 | `GET /api/v1/acessos-refeitorio` | Período e filial | Cada acesso, com colaborador, data, hora, refeição, equipamento e centro de custo |
 | `GET /api/v1/acessos-refeitorio/por-refeicao` | Período e filial | `REFEICAO`, `QUANTIDADE` |
 | `GET /api/v1/acessos-refeitorio/por-refeicao-centro-equipamento` | Período e filial | Filial, centro de custo, equipamento, refeição e quantidade por grupo |
-| `GET /api/v1/acessos-refeitorio/por-colaborador` | Período e coligada; filial opcional | `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE`, `REFEICOES` por tipo |
+| `GET /api/v1/acessos-refeitorio/por-colaborador` | Período e coligada; filial opcional | `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE` (almoços e jantares) |
 
 **Competência e filial:** `codcoligada` e `codfilial` são inteiros ≥ 1; `anocomp` vai de 1900 a 2100; `mes` vai de 1 a 12. Todos são parâmetros obrigatórios na URL das rotas de rateio, exceto décimo terceiro.
 
@@ -75,7 +75,7 @@ Sucesso: HTTP 201 com `{"CODCOLIGADA":1,"CHAPA":"0001","CODEVENTO":"100","ID":1}
 
 ## Quantidade de refeições por colaborador
 
-`GET /api/v1/acessos-refeitorio/por-colaborador` exige `codcoligada`, `datainicio` e `datafim` na URL; `codfilial` é opcional. Quando omitido, a API retorna todas as filiais da coligada no período. Cada item de `data` traz `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE` total e `REFEICOES`, uma lista de `REFEICAO` e `QUANTIDADE` por tipo. O campo externo `total` é o número de colaboradores retornados. Para a grid do Lecom, mostre `FILIAL`, `CHAPA`, `NOME` e `QUANTIDADE`; use `REFEICOES` para o cálculo dos valores no formulário. O tipo `fora_horario` é retornado separadamente quando houver acessos nessa classificação.
+`GET /api/v1/acessos-refeitorio/por-colaborador` exige `codcoligada`, `datainicio` e `datafim` na URL; `codfilial` é opcional. Quando omitido, a API retorna todas as filiais da coligada no período. Cada linha traz a identificação do colaborador e sua filial. `QUANTIDADE` soma os acessos de almoço e jantar. O Lecom informa `codfilial` e multiplica essa quantidade pelo valor unitário cobrado.
 
 ```json
 {
@@ -85,11 +85,7 @@ Sucesso: HTTP 201 com `{"CODCOLIGADA":1,"CHAPA":"0001","CODEVENTO":"100","ID":1}
     "FILIAL": 2,
     "CHAPA": "0001",
     "NOME": "Exemplo",
-    "QUANTIDADE": 3,
-    "REFEICOES": [
-      {"REFEICAO": "Almoço", "QUANTIDADE": 2},
-      {"REFEICAO": "Cafe", "QUANTIDADE": 1}
-    ]
+    "QUANTIDADE": 3
   }]
 }
 ```

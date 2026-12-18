@@ -170,14 +170,14 @@ A resposta contém `total` e `data`. Cada registro traz `CODCOLIGADA`, `CODIFILI
 
 ### Quantidades por centro de custo e equipamento ou por colaborador
 
-As duas rotas abaixo usam a mesma chave e recebem `codcoligada`, `datainicio` e `datafim`. A rota por centro de custo e equipamento exige também `codfilial`. Na rota por colaborador, `codfilial` é opcional: sem ele, a resposta abrange todas as filiais da coligada. Cada grupo acumula todo o intervalo, inclusive as marcações fora de horário. O campo `total` informa a quantidade de grupos, e cada item de `data` traz sua `QUANTIDADE` de acessos.
+As duas rotas abaixo usam a mesma chave e recebem `codcoligada`, `datainicio` e `datafim`. A rota por centro de custo e equipamento exige também `codfilial`. Na rota por colaborador, `codfilial` é opcional: sem ele, a resposta abrange todas as filiais da coligada. A rota por equipamento inclui as marcações fora de horário. O campo `total` informa a quantidade de grupos, e cada item de `data` traz sua `QUANTIDADE` de acessos.
 
 | Rota GET | Campos retornados por grupo |
 |---|---|
 | `/api/v1/acessos-refeitorio/por-refeicao-centro-equipamento` | `CODCOLIGADA`, `CODIFILI`, `ESTADOFILIAL`, `RAZASOCI`, `CENTROCUSTO`, `NOMECENTCUST`, `EQUIPAMENTO`, `REFEICAO`, `QUANTIDADE` |
-| `/api/v1/acessos-refeitorio/por-colaborador` | `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE`, `REFEICOES` (`REFEICAO`, `QUANTIDADE` por tipo) |
+| `/api/v1/acessos-refeitorio/por-colaborador` | `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE` (almoços e jantares) |
 
-Para a grid do Lecom, use `FILIAL`, `CHAPA`, `NOME` e `QUANTIDADE`. O campo `REFEICOES` permite calcular no formulário o valor conforme o tipo, por exemplo `[{"REFEICAO":"Almoço","QUANTIDADE":2},{"REFEICAO":"Cafe","QUANTIDADE":1}]`. A API inclui `fora_horario` como tipo separado quando houver tais acessos, e não calcula valores monetários.
+Para a grid do Lecom, use `FILIAL`, `CHAPA`, `NOME` e `QUANTIDADE`. Almoço e jantar no mesmo dia somam duas refeições. O valor da linha é calculado pelo Lecom com a tarifa única.
 
 Exemplo para todas as filiais da coligada 1:
 
