@@ -7,7 +7,7 @@ from unittest.mock import patch
 import oracledb
 from fastapi.testclient import TestClient
 
-from app.main import SQL, SQL_EVENTOS_PROGRAMADOS, SQL_FERIAS, SQL_FGTS, SQL_INSS, SQL_INSERIR_EVENTO_PROGRAMADO, SQL_IRRF, SQL_QUINZENA, SQL_REFEICOES_POR_COLABORADOR, app
+from app.main import SQL, SQL_ACESSOS_POR_COLABORADOR, SQL_EVENTOS_PROGRAMADOS, SQL_FERIAS, SQL_FGTS, SQL_INSS, SQL_INSERIR_EVENTO_PROGRAMADO, SQL_IRRF, SQL_QUINZENA, app
 
 
 class FakeCursor:
@@ -95,6 +95,40 @@ class ApiTest(unittest.TestCase):
             "CODCOLIGADA": 1, "CODFILIAL": 2, "DATAINICIO": datetime(2026, 12, 1),
             "DATAFIM_EXCLUSIVE": datetime(2026, 12, 2),
         })
+
+    def test_refeitorio_por_colaborador_returns_counts_by_meal_without_prices(self):
+        class MealsCursor(FakeCursor):
+            description = [(name,) for name in (
+                "CODCOLIGADA", "FILIAL", "CHAPA", "NOME", "REFEICAO", "QUANTIDADE",
+            )]
+
+            def fetchall(self):
+                return [
+                    (1, 2, "0001", "Ana", "Almoço", 2),
+                    (1, 2, "0001", "Ana", "Cafe", 1),
+                    (1, 2, "0002", "Bia", "fora_horario", 1),
+                ]
+
+        connection = FakeConnection(MealsCursor())
+        url = ("/api/v1/acessos-refeitorio/por-colaborador?codcoligada=1"
+               "&codfilial=2&datainicio=2026-12-01&datafim=2026-12-31")
+        with patch("app.main.db_connection", return_value=connection):
+            response = self.client.get(url, headers={"X-API-Key": "test-secret"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["total"], 2)
+        self.assertEqual(response.json()["data"][0], {
+            "CODCOLIGADA": 1, "FILIAL": 2, "CHAPA": "0001", "NOME": "Ana",
+            "QUANTIDADE": 3,
+            "REFEICOES": [
+                {"REFEICAO": "Almoço", "QUANTIDADE": 2},
+                {"REFEICAO": "Cafe", "QUANTIDADE": 1},
+            ],
+        })
+        self.assertEqual(response.json()["data"][1]["REFEICOES"], [
+            {"REFEICAO": "fora_horario", "QUANTIDADE": 1},
+        ])
+        self.assertIs(connection.cursor_obj.statement, SQL_ACESSOS_POR_COLABORADOR)
+        self.assertTrue(connection.closed)
 
     def test_rejects_missing_key_and_invalid_month(self):
         self.assertEqual(self.client.get(self.url).status_code, 401)
@@ -344,49 +378,6 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(connection.commits, 0)
         self.assertEqual(connection.rollbacks, 1)
-
-    def test_meal_prices_from_form_sum_per_employee(self):
-        class MealsCursor(FakeCursor):
-            description = [(name,) for name in (
-                "CODCOLIGADA", "FILIAL", "CHAPA", "NOME", "REFEICAO", "QUANTIDADE",
-            )]
-
-            def fetchall(self):
-                return [
-                    (1, 2, "0001", "Ana", "Almoço", 2),
-                    (1, 2, "0001", "Ana", "Cafe", 1),
-                    (1, 2, "0002", "Bia", "Almoço", 1),
-                ]
-
-        url = "/api/v1/acessos-refeitorio/por-colaborador/valores"
-        payload = {
-            "codcoligada": 1, "codfilial": 2,
-            "datainicio": "2026-12-01", "datafim": "2026-12-31",
-            "precos": {"Almoço": "12.50", "Cafe": "3.25"},
-        }
-        headers = {"X-API-Key": "test-secret"}
-        connection = FakeConnection(MealsCursor())
-        with patch("app.main.db_connection", return_value=connection) as connect:
-            self.assertEqual(self.client.post(url, json=payload).status_code, 401)
-            self.assertEqual(self.client.post(url, json={**payload, "datafim": "2026-11-30"},
-                                              headers=headers).status_code, 422)
-            connect.assert_not_called()
-            response = self.client.post(url, json=payload, headers=headers)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["total"], 2)
-        self.assertEqual(response.json()["data"][0]["QUANTIDADE"], 3)
-        self.assertEqual(response.json()["data"][0]["VALOR_TOTAL"], "28.25")
-        self.assertEqual(response.json()["data"][0]["REFEICOES"][0]["SUBTOTAL"], "25.00")
-        self.assertEqual(response.json()["data"][1]["VALOR_TOTAL"], "12.50")
-        self.assertIs(connection.cursor_obj.statement, SQL_REFEICOES_POR_COLABORADOR)
-        self.assertEqual(connection.cursor_obj.parameters["CODCOLIGADA"], 1)
-        self.assertEqual(connection.cursor_obj.fetch_decimals, False)
-
-        with patch("app.main.db_connection", return_value=FakeConnection(MealsCursor())):
-            missing = self.client.post(url, json={**payload, "precos": {"Almoço": "12.50"}},
-                                       headers=headers)
-        self.assertEqual(missing.status_code, 422)
-        self.assertEqual(missing.json()["detail"]["refeicoes"], ["Cafe"])
 
     def test_database_error_returns_no_internal_details(self):
         with patch("app.main.db_connection", side_effect=oracledb.DatabaseError("secret")):

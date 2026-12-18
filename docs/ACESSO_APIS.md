@@ -38,8 +38,7 @@ As consultas `GET` retornam HTTP 200 com `{"total": número, "data": [...]}`. Se
 | `GET /api/v1/acessos-refeitorio` | Período e filial | Cada acesso, com colaborador, data, hora, refeição, equipamento e centro de custo |
 | `GET /api/v1/acessos-refeitorio/por-refeicao` | Período e filial | `REFEICAO`, `QUANTIDADE` |
 | `GET /api/v1/acessos-refeitorio/por-refeicao-centro-equipamento` | Período e filial | Filial, centro de custo, equipamento, refeição e quantidade por grupo |
-| `GET /api/v1/acessos-refeitorio/por-colaborador` | Período e filial | `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE` |
-| `POST /api/v1/acessos-refeitorio/por-colaborador/valores` | JSON com período, filial e preços | Quantidade, valor total e composição das refeições por colaborador |
+| `GET /api/v1/acessos-refeitorio/por-colaborador` | Período e filial | `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE`, `REFEICOES` por tipo |
 
 **Competência e filial:** `codcoligada` e `codfilial` são inteiros ≥ 1; `anocomp` vai de 1900 a 2100; `mes` vai de 1 a 12. Todos são parâmetros obrigatórios na URL das rotas de rateio, exceto décimo terceiro.
 
@@ -74,17 +73,26 @@ curl -fsS -X POST "$RM_LABORE_API_URL/api/v1/eventos-programados" \
 
 Sucesso: HTTP 201 com `{"CODCOLIGADA":1,"CHAPA":"0001","CODEVENTO":"100","ID":1}`. O exemplo é ilustrativo; confirme os códigos e o `ID` antes de inserir.
 
-## Total de refeições por colaborador com preços do Lecom
+## Quantidade de refeições por colaborador
 
-`POST /api/v1/acessos-refeitorio/por-colaborador/valores` recebe os preços no corpo JSON. Use os nomes de refeição exatamente como retornados pela API: `Cafe`, `Almoço`, `Jantar`, `Lanche`, `Lanche Tarde`, `Lanche Noite` e `fora_horario`. Informe preço para cada tipo que ocorrer no período. Se `fora_horario` não for cobrado, envie `"0.00"`.
+`GET /api/v1/acessos-refeitorio/por-colaborador` recebe `codcoligada`, `codfilial`, `datainicio` e `datafim` na URL. Cada item de `data` traz `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE` total e `REFEICOES`, uma lista de `REFEICAO` e `QUANTIDADE` por tipo. O campo externo `total` é o número de colaboradores retornados. Para a grid do Lecom, mostre `FILIAL`, `CHAPA`, `NOME` e `QUANTIDADE`; use `REFEICOES` para o cálculo dos valores no formulário. O tipo `fora_horario` é retornado separadamente quando houver acessos nessa classificação.
 
-```bash
-curl -fsS -X POST "$RM_LABORE_API_URL/api/v1/acessos-refeitorio/por-colaborador/valores" \
-  -H "X-API-Key: $RM_LABORE_API_KEY" -H 'Content-Type: application/json' \
-  -d '{"codcoligada":1,"codfilial":2,"datainicio":"2026-12-01","datafim":"2026-12-31","precos":{"Cafe":"3.25","Almoço":"12.50","Jantar":"10.00","Lanche":"2.00","Lanche Tarde":"2.00","Lanche Noite":"2.00","fora_horario":"0.00"}}'
+```json
+{
+  "total": 1,
+  "data": [{
+    "CODCOLIGADA": 1,
+    "FILIAL": 2,
+    "CHAPA": "0001",
+    "NOME": "Exemplo",
+    "QUANTIDADE": 3,
+    "REFEICOES": [
+      {"REFEICAO": "Almoço", "QUANTIDADE": 2},
+      {"REFEICAO": "Cafe", "QUANTIDADE": 1}
+    ]
+  }]
+}
 ```
-
-Cada colaborador em `data` contém `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE`, `VALOR_TOTAL` e `REFEICOES`. Em `REFEICOES`, cada item contém `REFEICAO`, `QUANTIDADE`, `VALOR_UNITARIO` e `SUBTOTAL`. Os valores monetários retornam como strings com duas casas decimais. O campo externo `total` conta colaboradores. Para a grid do Lecom, mostre `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE` e `VALOR_TOTAL`.
 
 ## Erros
 
@@ -93,7 +101,7 @@ Cada colaborador em `data` contém `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QU
 | `400` | Requisição HTTP malformada. |
 | `401` | Chave ausente ou incorreta. |
 | `409` | Chave de evento programado já existente no `POST`. |
-| `422` | Parâmetro ou JSON inválido, referência Oracle recusada, ou preço ausente para tipo encontrado. |
+| `422` | Parâmetro ou JSON inválido, ou referência Oracle recusada. |
 | `503` | Falha de acesso ao RM ou ao Suricato. |
 
 Os detalhes técnicos completos de cada rota estão em [GUIA_CONSUMO_API_RM_LABORE.md](GUIA_CONSUMO_API_RM_LABORE.md).

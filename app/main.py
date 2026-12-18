@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 import oracledb
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from fastapi.openapi.docs import get_swagger_ui_html
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.db import db_connection, required_env
 from app.utils.logger_config import configure_logging
@@ -129,43 +129,12 @@ ORDER BY REFEICAO, CENTROCUSTO, EQUIPAMENTO
 """
 
 SQL_ACESSOS_POR_COLABORADOR = f"""
-SELECT CODCOLIGADA, CODIFILI AS FILIAL, CHAPA, NOMEPESS AS NOME, COUNT(*) AS QUANTIDADE
-{FILTROS_ACESSOS_REFEITORIO}
-GROUP BY CODCOLIGADA, CODIFILI, CHAPA, NOMEPESS
-ORDER BY CHAPA, NOMEPESS
-"""
-
-SQL_REFEICOES_POR_COLABORADOR = f"""
 SELECT CODCOLIGADA, CODIFILI AS FILIAL, CHAPA, NOMEPESS AS NOME,
        REFEICAO, COUNT(*) AS QUANTIDADE
 {FILTROS_ACESSOS_REFEITORIO}
 GROUP BY CODCOLIGADA, CODIFILI, CHAPA, NOMEPESS, REFEICAO
 ORDER BY CHAPA, REFEICAO
 """
-
-
-class ConsultaRefeicoesValorizadas(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    codcoligada: int = Field(ge=1)
-    codfilial: int = Field(ge=1)
-    datainicio: date
-    datafim: date
-    precos: dict[str, Decimal] = Field(min_length=1)
-
-    @field_validator("precos")
-    @classmethod
-    def validate_prices(cls, prices: dict[str, Decimal]) -> dict[str, Decimal]:
-        for meal, price in prices.items():
-            if not meal or not price.is_finite() or price < 0 or price.as_tuple().exponent < -2:
-                raise ValueError("Meal prices must be nonnegative amounts with up to two decimal places")
-        return prices
-
-    @model_validator(mode="after")
-    def validate_dates(self):
-        if self.datafim < self.datainicio:
-            raise ValueError("datafim must be on or after datainicio")
-        return self
 
 SQL_FERIAS = """
 SELECT CODCOLIGADA, CODFILIAL, FILIAL_WINTHOR, CODSECAO, CCUSTO,
@@ -377,51 +346,23 @@ def acessos_por_refeicao_centro_equipamento(
 def acessos_por_colaborador(
     binds: Annotated[dict[str, int | datetime], Depends(period_binds)],
 ) -> dict[str, object]:
-    """Soma os acessos de cada colaborador no período inteiro, incluindo fora de horário."""
-    return query_rows(SQL_ACESSOS_POR_COLABORADOR, binds, prefix="SURICATO", fetch_decimals=False)
-
-
-@app.post("/api/v1/acessos-refeitorio/por-colaborador/valores",
-          dependencies=[Depends(authorize)])
-def valores_refeicoes_por_colaborador(
-    consulta: ConsultaRefeicoesValorizadas,
-) -> dict[str, object]:
-    """Value each employee's meals using the prices supplied by the Lecom form."""
-    binds = period_binds(
-        consulta.codcoligada, consulta.codfilial,
-        consulta.datainicio, consulta.datafim,
-    )
-    result = query_rows(SQL_REFEICOES_POR_COLABORADOR, binds,
+    """Conta acessos por colaborador e tipo de refeição, incluindo fora de horário."""
+    result = query_rows(SQL_ACESSOS_POR_COLABORADOR, binds,
                         prefix="SURICATO", fetch_decimals=False)
-    missing = sorted({row["REFEICAO"] for row in result["data"]
-                      if row["REFEICAO"] not in consulta.precos})
-    if missing:
-        raise HTTPException(status_code=422, detail={
-            "message": "Missing prices for meal types found in the period",
-            "refeicoes": missing,
-        })
-
     employees: dict[tuple[object, object, object], dict[str, object]] = {}
     for row in result["data"]:
         key = (row["CODCOLIGADA"], row["FILIAL"], row["CHAPA"])
         employee = employees.setdefault(key, {
             "CODCOLIGADA": row["CODCOLIGADA"], "FILIAL": row["FILIAL"],
             "CHAPA": row["CHAPA"], "NOME": row["NOME"],
-            "QUANTIDADE": 0, "VALOR_TOTAL": Decimal("0"), "REFEICOES": [],
+            "QUANTIDADE": 0, "REFEICOES": [],
         })
         quantity = int(row["QUANTIDADE"])
-        price = consulta.precos[row["REFEICAO"]]
-        subtotal = price * quantity
         employee["QUANTIDADE"] += quantity
-        employee["VALOR_TOTAL"] += subtotal
         employee["REFEICOES"].append({
             "REFEICAO": row["REFEICAO"], "QUANTIDADE": quantity,
-            "VALOR_UNITARIO": f"{price:.2f}", "SUBTOTAL": f"{subtotal:.2f}",
         })
-
     data = list(employees.values())
-    for employee in data:
-        employee["VALOR_TOTAL"] = f"{employee['VALOR_TOTAL']:.2f}"
     return {"total": len(data), "data": data}
 
 

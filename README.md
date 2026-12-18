@@ -122,4 +122,4 @@ Insere um evento na mesma tabela. Exige `X-API-Key` e um corpo JSON com `CODCOLI
 
 Para habilitar `GET /api/v1/acessos-refeitorio`, aplique `VW_DTI_ACESSOS_REFEITORIO.sql` no schema `SURICATO` e configure `SURICATO_DSN`, `SURICATO_USER` e `SURICATO_PASSWORD` no `.env` do serviço conforme o `.env.example`. Recrie o contêiner com `docker compose up -d --build` para carregar a nova configuração. Os rateios continuam usando a conexão `ORACLE_*`.
 
-Para obter o valor total das refeições por colaborador, o Lecom envia os preços por tipo em `POST /api/v1/acessos-refeitorio/por-colaborador/valores`. A resposta inclui `QUANTIDADE`, `VALOR_TOTAL` e a composição em `REFEICOES`. Todo tipo encontrado, inclusive `fora_horario`, precisa ter preço informado; use `"0.00"` quando não houver cobrança. Veja o [guia de consumo](docs/GUIA_CONSUMO_API_RM_LABORE.md).
+`GET /api/v1/acessos-refeitorio/por-colaborador` retorna a quantidade total e as quantidades por tipo de refeição em `REFEICOES`. O cálculo dos valores cabe ao formulário Lecom.
