@@ -130,6 +130,25 @@ class ApiTest(unittest.TestCase):
         self.assertIs(connection.cursor_obj.statement, SQL_ACESSOS_POR_COLABORADOR)
         self.assertTrue(connection.closed)
 
+        all_filials_url = url.replace("&codfilial=2", "")
+        all_filials_connection = FakeConnection(MealsCursor())
+        with patch("app.main.db_connection", return_value=all_filials_connection) as connect:
+            all_filials = self.client.get(all_filials_url,
+                                          headers={"X-API-Key": "test-secret"})
+            self.assertEqual(self.client.get(all_filials_url.replace("codcoligada=1&", ""),
+                                             headers={"X-API-Key": "test-secret"}).status_code, 422)
+            self.assertEqual(self.client.get(all_filials_url + "&codfilial=0",
+                                             headers={"X-API-Key": "test-secret"}).status_code, 422)
+            connect.assert_called_once_with("SURICATO")
+        self.assertEqual(all_filials.status_code, 200)
+        self.assertIsNone(all_filials_connection.cursor_obj.parameters["CODFILIAL"])
+        self.assertEqual(all_filials_connection.cursor_obj.parameters["CODCOLIGADA"], 1)
+        self.assertIn(":CODFILIAL IS NULL", SQL_ACESSOS_POR_COLABORADOR)
+
+        other_route = all_filials_url.replace("/por-colaborador", "/por-refeicao")
+        self.assertEqual(self.client.get(other_route,
+                                         headers={"X-API-Key": "test-secret"}).status_code, 422)
+
     def test_rejects_missing_key_and_invalid_month(self):
         self.assertEqual(self.client.get(self.url).status_code, 401)
         invalid = self.client.get(self.url.replace("mes=12", "mes=13"),

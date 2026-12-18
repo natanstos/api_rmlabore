@@ -38,11 +38,11 @@ As consultas `GET` retornam HTTP 200 com `{"total": número, "data": [...]}`. Se
 | `GET /api/v1/acessos-refeitorio` | Período e filial | Cada acesso, com colaborador, data, hora, refeição, equipamento e centro de custo |
 | `GET /api/v1/acessos-refeitorio/por-refeicao` | Período e filial | `REFEICAO`, `QUANTIDADE` |
 | `GET /api/v1/acessos-refeitorio/por-refeicao-centro-equipamento` | Período e filial | Filial, centro de custo, equipamento, refeição e quantidade por grupo |
-| `GET /api/v1/acessos-refeitorio/por-colaborador` | Período e filial | `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE`, `REFEICOES` por tipo |
+| `GET /api/v1/acessos-refeitorio/por-colaborador` | Período e coligada; filial opcional | `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE`, `REFEICOES` por tipo |
 
 **Competência e filial:** `codcoligada` e `codfilial` são inteiros ≥ 1; `anocomp` vai de 1900 a 2100; `mes` vai de 1 a 12. Todos são parâmetros obrigatórios na URL das rotas de rateio, exceto décimo terceiro.
 
-**Período e filial:** `codcoligada`, `codfilial`, `datainicio` e `datafim` são obrigatórios. As datas usam `AAAA-MM-DD` e o fim é inclusivo. O fim não pode anteceder o início. Férias consideram sobreposição com o período solicitado; refeitório considera a data de acesso.
+**Período e filial:** `codcoligada`, `datainicio` e `datafim` são obrigatórios. `codfilial` também é obrigatório para férias e para as rotas de refeitório, exceto `/api/v1/acessos-refeitorio/por-colaborador`. Nessa rota, omita `codfilial` para consultar todas as filiais da coligada. As datas usam `AAAA-MM-DD` e o fim é inclusivo. O fim não pode anteceder o início. Férias consideram sobreposição com o período solicitado; refeitório considera a data de acesso.
 
 `GET /api/v1/eventos-programados` exige `codcoligada`, `anocomp` e `mes`. Aceita `chapa` (até 16 caracteres) e `codevento` (até 4) como filtros opcionais. A tabela de eventos não possui `CODFILIAL`. O resultado inclui eventos iniciados até a competência e ainda válidos nela, ou com `SEMPREVALIDO = 1`.
 
@@ -56,7 +56,7 @@ curl -fsS -H "X-API-Key: $RM_LABORE_API_KEY" \
   "$RM_LABORE_API_URL/api/v1/rateio-folha?codcoligada=1&codfilial=2&anocomp=2026&mes=12"
 
 curl -fsS -H "X-API-Key: $RM_LABORE_API_KEY" \
-  "$RM_LABORE_API_URL/api/v1/acessos-refeitorio/por-colaborador?codcoligada=1&codfilial=2&datainicio=2026-12-01&datafim=2026-12-31"
+  "$RM_LABORE_API_URL/api/v1/acessos-refeitorio/por-colaborador?codcoligada=1&datainicio=2026-12-01&datafim=2026-12-31"
 ```
 
 ## Inserir um evento programado
@@ -75,7 +75,7 @@ Sucesso: HTTP 201 com `{"CODCOLIGADA":1,"CHAPA":"0001","CODEVENTO":"100","ID":1}
 
 ## Quantidade de refeições por colaborador
 
-`GET /api/v1/acessos-refeitorio/por-colaborador` recebe `codcoligada`, `codfilial`, `datainicio` e `datafim` na URL. Cada item de `data` traz `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE` total e `REFEICOES`, uma lista de `REFEICAO` e `QUANTIDADE` por tipo. O campo externo `total` é o número de colaboradores retornados. Para a grid do Lecom, mostre `FILIAL`, `CHAPA`, `NOME` e `QUANTIDADE`; use `REFEICOES` para o cálculo dos valores no formulário. O tipo `fora_horario` é retornado separadamente quando houver acessos nessa classificação.
+`GET /api/v1/acessos-refeitorio/por-colaborador` exige `codcoligada`, `datainicio` e `datafim` na URL; `codfilial` é opcional. Quando omitido, a API retorna todas as filiais da coligada no período. Cada item de `data` traz `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE` total e `REFEICOES`, uma lista de `REFEICAO` e `QUANTIDADE` por tipo. O campo externo `total` é o número de colaboradores retornados. Para a grid do Lecom, mostre `FILIAL`, `CHAPA`, `NOME` e `QUANTIDADE`; use `REFEICOES` para o cálculo dos valores no formulário. O tipo `fora_horario` é retornado separadamente quando houver acessos nessa classificação.
 
 ```json
 {

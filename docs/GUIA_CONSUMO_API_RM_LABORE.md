@@ -170,7 +170,7 @@ A resposta contém `total` e `data`. Cada registro traz `CODCOLIGADA`, `CODIFILI
 
 ### Quantidades por centro de custo e equipamento ou por colaborador
 
-As duas rotas abaixo usam a mesma chave e os filtros `codcoligada`, `codfilial`, `datainicio` e `datafim`. Cada grupo acumula todo o intervalo, inclusive as marcações fora de horário. O campo `total` informa a quantidade de grupos, e cada item de `data` traz sua `QUANTIDADE` de acessos.
+As duas rotas abaixo usam a mesma chave e recebem `codcoligada`, `datainicio` e `datafim`. A rota por centro de custo e equipamento exige também `codfilial`. Na rota por colaborador, `codfilial` é opcional: sem ele, a resposta abrange todas as filiais da coligada. Cada grupo acumula todo o intervalo, inclusive as marcações fora de horário. O campo `total` informa a quantidade de grupos, e cada item de `data` traz sua `QUANTIDADE` de acessos.
 
 | Rota GET | Campos retornados por grupo |
 |---|---|
@@ -178,3 +178,10 @@ As duas rotas abaixo usam a mesma chave e os filtros `codcoligada`, `codfilial`,
 | `/api/v1/acessos-refeitorio/por-colaborador` | `CODCOLIGADA`, `FILIAL`, `CHAPA`, `NOME`, `QUANTIDADE`, `REFEICOES` (`REFEICAO`, `QUANTIDADE` por tipo) |
 
 Para a grid do Lecom, use `FILIAL`, `CHAPA`, `NOME` e `QUANTIDADE`. O campo `REFEICOES` permite calcular no formulário o valor conforme o tipo, por exemplo `[{"REFEICAO":"Almoço","QUANTIDADE":2},{"REFEICAO":"Cafe","QUANTIDADE":1}]`. A API inclui `fora_horario` como tipo separado quando houver tais acessos, e não calcula valores monetários.
+
+Exemplo para todas as filiais da coligada 1:
+
+```http
+GET /api/v1/acessos-refeitorio/por-colaborador?codcoligada=1&datainicio=2026-12-01&datafim=2026-12-31 HTTP/1.1
+X-API-Key: SUA_CHAVE
+```

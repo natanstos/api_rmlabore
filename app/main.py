@@ -131,9 +131,13 @@ ORDER BY REFEICAO, CENTROCUSTO, EQUIPAMENTO
 SQL_ACESSOS_POR_COLABORADOR = f"""
 SELECT CODCOLIGADA, CODIFILI AS FILIAL, CHAPA, NOMEPESS AS NOME,
        REFEICAO, COUNT(*) AS QUANTIDADE
-{FILTROS_ACESSOS_REFEITORIO}
+FROM DTI_VW_ACESSOS_REFEITORIO
+WHERE CODCOLIGADA = :CODCOLIGADA
+  AND (:CODFILIAL IS NULL OR CODIFILI = :CODFILIAL)
+  AND DATAACES >= :DATAINICIO
+  AND DATAACES < :DATAFIM_EXCLUSIVE
 GROUP BY CODCOLIGADA, CODIFILI, CHAPA, NOMEPESS, REFEICAO
-ORDER BY CHAPA, REFEICAO
+ORDER BY CODIFILI, CHAPA, REFEICAO
 """
 
 SQL_FERIAS = """
@@ -320,6 +324,13 @@ def period_binds(
     datainicio: date,
     datafim: date,
 ) -> dict[str, int | datetime]:
+    return {**date_period_binds(codcoligada, datainicio, datafim),
+            "CODFILIAL": codfilial}
+
+
+def date_period_binds(
+    codcoligada: int, datainicio: date, datafim: date,
+) -> dict[str, int | datetime]:
     if datafim < datainicio:
         raise HTTPException(status_code=422, detail="datafim must be on or after datainicio")
     try:
@@ -328,10 +339,19 @@ def period_binds(
         raise HTTPException(status_code=422, detail="datafim exceeds the supported range") from None
     return {
         "CODCOLIGADA": codcoligada,
-        "CODFILIAL": codfilial,
         "DATAINICIO": datetime.combine(datainicio, time.min),
         "DATAFIM_EXCLUSIVE": datetime.combine(exclusive_end, time.min),
     }
+
+
+def colaborador_binds(
+    codcoligada: Annotated[int, Query(ge=1)],
+    datainicio: date,
+    datafim: date,
+    codfilial: Annotated[int | None, Query(ge=1)] = None,
+) -> dict[str, int | datetime | None]:
+    return {**date_period_binds(codcoligada, datainicio, datafim),
+            "CODFILIAL": codfilial}
 
 
 @app.get("/api/v1/acessos-refeitorio/por-refeicao-centro-equipamento", dependencies=[Depends(authorize)])
@@ -344,7 +364,7 @@ def acessos_por_refeicao_centro_equipamento(
 
 @app.get("/api/v1/acessos-refeitorio/por-colaborador", dependencies=[Depends(authorize)])
 def acessos_por_colaborador(
-    binds: Annotated[dict[str, int | datetime], Depends(period_binds)],
+    binds: Annotated[dict[str, int | datetime | None], Depends(colaborador_binds)],
 ) -> dict[str, object]:
     """Conta acessos por colaborador e tipo de refeição, incluindo fora de horário."""
     result = query_rows(SQL_ACESSOS_POR_COLABORADOR, binds,
