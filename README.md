@@ -16,6 +16,7 @@ O proxy central Nginx encaminha `http://172.19.7.113:8800/api-rmlabore/` para o 
 Documentação interativa: `http://172.19.7.113:8766/docs`. O esquema OpenAPI está em `http://172.19.7.113:8766/openapi.json`. Pelo proxy, use `/api-rmlabore/docs` e `/api-rmlabore/openapi.json`.
 
 Para integrar outro projeto, consulte o [guia de consumo](docs/GUIA_CONSUMO_API_RM_LABORE.md).
+Para uma referência única de todas as rotas, use [Acesso às APIs](docs/ACESSO_APIS.md).
 
 ## Configuração
 
